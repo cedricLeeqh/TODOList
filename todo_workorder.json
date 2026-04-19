@@ -1,0 +1,221 @@
+{
+  "project": "TodoList - Windows x64 (Cupertino 风格, 无同步)",
+  "summary": "单机桌面 ToDo 应用，iPad(Cupertino) 风格 UI，基于 Flutter 桌面。交付：可安装包 + 源码 + 验收报告。",
+  "environment": {
+    "os": "Windows x64",
+    "required_tools": [
+      "Flutter SDK (>=2.10, desktop 支持)",
+      "git",
+      "PowerShell (打包脚本用)",
+      "MSIX tooling or make_msix.ps1",
+      "Code signing certificate (用于发行)"
+    ],
+    "env_notes": "确保启用桌面支持：`flutter config --enable-windows-desktop`"
+  },
+  "milestones": [
+    {
+      "id": "M1",
+      "title": "原型 (Split View + 本地存储)",
+      "deadline_days": 5
+    },
+    {
+      "id": "M2",
+      "title": "MVP 完成 (提醒、搜索、UI 打磨)",
+      "deadline_days": 14
+    },
+    {
+      "id": "M3",
+      "title": "打包与交付 (MSIX/MSI + 验收)",
+      "deadline_days": 3
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "milestone": "M1",
+      "title": "初始化仓库与 Flutter 框架骨架",
+      "description": "创建 Flutter windows 项目，初始化 git，添加桌面与 UI 依赖。",
+      "commands": [
+        "git init",
+        "flutter create . --platforms=windows",
+        "flutter pub get",
+        "flutter pub add provider sqflite_common_ffi path_provider"
+      ],
+      "acceptance_criteria": [
+        "命令执行无错误，项目能在开发机上启动",
+        "运行 `flutter run -d windows`，显示空白 Flutter 窗口"
+      ],
+      "artifacts": ["源代码仓库（初始 commit）"]
+    },
+    {
+      "id": "T2",
+      "milestone": "M1",
+      "title": "实现 Split View + 侧栏 + 详情面板 UI 骨架",
+      "description": "实现左侧侧栏（项目/列表）、右侧任务详情的响应式布局，风格接近 Cupertino。",
+      "commands": [
+        "实现 UI 代码（智能体执行代码生成任务）",
+        "flutter run -d windows"
+      ],
+      "acceptance_criteria": [
+        "应用展示 Split View：左侧侧栏可折叠，右侧展示详情占位",
+        "侧栏能列出至少一个示例列表项"
+      ],
+      "artifacts": ["运行截图或录屏"]
+    },
+    {
+      "id": "T3",
+      "milestone": "M1",
+      "title": "任务模型与本地持久化（SQLite）",
+      "description": "定义任务数据模型并使用 SQLite 在本地持久化（重启后数据保留）。",
+      "commands": [
+        "flutter pub add sqflite_common_ffi",
+        "实现数据层并编写初始化脚本（智能体生成）",
+        "flutter run -d windows"
+      ],
+      "acceptance_criteria": [
+        "能新建任务并在关闭/重启应用后继续存在",
+        "数据表包含至少：id,title,notes,due_at,is_done,project_id"
+      ],
+      "artifacts": ["测试数据库文件（示例）"]
+    },
+    {
+      "id": "T4",
+      "milestone": "M2",
+      "title": "任务 CRUD + 列表交互（滑动手势、快速添加）",
+      "description": "完成完整的创建、读取、更新、删除流程，支持右滑标记完成、左滑删除、顶部快速新增输入或悬浮按钮。",
+      "commands": [
+        "实现 UI 与交互逻辑（智能体代码任务）",
+        "flutter run -d windows"
+      ],
+      "acceptance_criteria": [
+        "能完成全部 CRUD 操作",
+        "右滑标记任务为完成并持久化",
+        "左滑能删除任务且能从回收/确认恢复（或提示确认）"
+      ],
+      "artifacts": ["交互录屏"]
+    },
+    {
+      "id": "T5",
+      "milestone": "M2",
+      "title": "提醒与 Windows 通知",
+      "description": "实现本地提醒调度并在到时触发 Windows 通知（Toast）。",
+      "commands": [
+        "flutter pub add flutter_local_notifications (或适配 Windows 的通知插件)",
+        "实现本地调度逻辑并注册通知通道",
+        "flutter run -d windows"
+      ],
+      "acceptance_criteria": [
+        "创建带提醒时间的任务，到达时间时能在 Windows 通知中心弹出通知",
+        "通知点击能打开应用并定位到对应任务详情"
+      ],
+      "artifacts": ["通知触发日志与截图"]
+    },
+    {
+      "id": "T6",
+      "milestone": "M2",
+      "title": "搜索、筛选与键盘快捷键",
+      "description": "实现关键词搜索、筛选视图（全部/未完成/今天/过期）与常用快捷键。",
+      "commands": [
+        "实现搜索与筛选逻辑（智能体生成）",
+        "添加快捷键监听（Ctrl+N, Ctrl+F, Space 切换完成）",
+        "flutter run -d windows"
+      ],
+      "acceptance_criteria": [
+        "搜索能实时过滤列表",
+        "筛选项能正确显示相应任务集合",
+        "快捷键在焦点状态下能触发预期行为"
+      ],
+      "artifacts": ["功能验证清单"]
+    },
+    {
+      "id": "T7",
+      "milestone": "M2",
+      "title": "视觉打磨：圆角卡片、模糊背景与动效",
+      "description": "应用 Cupertino 风格 tokens，加入模糊背景、圆角卡片、基础动画与主题（浅/暗）。",
+      "commands": [
+        "实现样式与动画（智能体生成）",
+        "flutter run -d windows"
+      ],
+      "acceptance_criteria": [
+        "界面使用圆角卡片、留白与推荐主色 (#007AFF)",
+        "模糊背景在支持环境下可见",
+        "动画平滑无明显卡顿"
+      ],
+      "artifacts": ["风格对比截图（浅/暗）"]
+    },
+    {
+      "id": "T8",
+      "milestone": "M3",
+      "title": "自动化测试与验收脚本",
+      "description": "编写基本单元/集成测试并准备验收检查脚本（或手动验收清单）。",
+      "commands": [
+        "flutter test",
+        "生成验收清单文件 acceptance_checklist.md"
+      ],
+      "acceptance_criteria": [
+        "关键数据层单元测试通过（CRUD）",
+        "提供可执行的验收清单步骤"
+      ],
+      "artifacts": ["test report", "acceptance_checklist.md"]
+    },
+    {
+      "id": "T9",
+      "milestone": "M3",
+      "title": "构建 Release 与生成安装包（MSIX/MSI）",
+      "description": "构建 Windows release，生成 MSIX 或 MSI 安装包并签名（需要证书）。",
+      "commands": [
+        "flutter build windows --release",
+        "（示例）powershell ./tooling/make_msix.ps1 -InputExe build\\windows\\runner\\Release\\app.exe -Output app.msix",
+        "signtool sign /fd SHA256 /a /f <证书.pfx> app.msix"
+      ],
+      "acceptance_criteria": [
+        "生成的安装包可在目标 Windows x64 环境安装并能成功启动应用",
+        "安装/卸载流程正常，签名验证通过（若提供证书）"
+      ],
+      "artifacts": ["app.msix 或 app.msi", "签名证书说明"]
+    },
+    {
+      "id": "T10",
+      "milestone": "M3",
+      "title": "交付物整理：源码、README、用户手册、验收报告",
+      "description": "准备交付包并输出验收报告与用户手册。",
+      "commands": [
+        "生成 README.md（包含构建/运行/打包步骤）",
+        "生成 USER_MANUAL.md（功能说明、快捷键、导出/备份）",
+        "生成 acceptance_report.md（按验收清单记录结果）"
+      ],
+      "acceptance_criteria": [
+        "交付包包含源码、安装包、用户手册与验收报告",
+        "README 中构建与打包命令可复现"
+      ],
+      "artifacts": ["源码仓库压缩包", "安装包", "文档集合"]
+    }
+  ],
+  "delivery_requirements": {
+    "must_have": [
+      "可安装的 MSIX/MSI 安装包",
+      "源码仓库与构建说明",
+      "用户手册（简短）",
+      "验收报告（按验收标准）"
+    ],
+    "security_privacy": [
+      "不上传用户数据，所有数据仅本地保存",
+      "若使用第三方依赖，列出并审查许可证"
+    ]
+  },
+  "notes_for_executor": {
+    "ui_guidelines": "遵循 Cupertino 风格：圆角卡片、模糊背景、主色 #007AFF、字号与间距 tokens。",
+    "fonts": "开发可使用 SF Pro，本地发布请替换为许可允许的字体或 Inter/Segoe UI。",
+    "packages_recommendation": [
+      "sqflite_common_ffi (桌面 SQLite)",
+      "flutter_local_notifications 或平台适配的 Windows 通知库",
+      "provider 或 Riverpod 用于状态管理"
+    ],
+    "manual_acceptance_steps_example": [
+      "1) 安装应用，启动并新建任务A（含提醒）",
+      "2) 关闭并重启应用，确认任务A 存在",
+      "3) 等待提醒时间，确认 Windows 通知弹出并能跳转到任务A",
+      "4) 通过滑动/快捷键标记任务完成并确认持久化"
+    ]
+  }
+}
