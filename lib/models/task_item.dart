@@ -47,6 +47,7 @@ class TaskItem {
 
   TaskItem copyWith({
     int? id,
+    bool? clearId,
     int? projectId,
     String? title,
     String? notes,
@@ -57,7 +58,7 @@ class TaskItem {
     DateTime? updatedAt,
   }) {
     return TaskItem(
-      id: id ?? this.id,
+      id: clearId == true ? null : (id ?? this.id),
       projectId: projectId ?? this.projectId,
       title: title ?? this.title,
       notes: notes ?? this.notes,

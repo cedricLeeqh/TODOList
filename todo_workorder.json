@@ -16,17 +16,31 @@
     {
       "id": "M1",
       "title": "原型 (Split View + 本地存储)",
-      "deadline_days": 5
+      "deadline_days": 5,
+      "status": "completed",
+      "completed_on": "2026-04-19",
+      "notes": [
+        "已完成 Flutter Windows 原型搭建、Split View 主界面和本地 SQLite 持久化。",
+        "已通过 flutter pub get、flutter analyze 和 flutter test 验证当前代码状态。"
+      ]
     },
     {
       "id": "M2",
       "title": "MVP 完成 (提醒、搜索、UI 打磨)",
-      "deadline_days": 14
+      "deadline_days": 14,
+      "status": "implemented_pending_manual_acceptance",
+      "completed_on": "2026-04-19",
+      "notes": [
+        "已完成任务 CRUD 交互、快速新增、滑动完成/删除、搜索筛选、键盘快捷键、提醒调度和视觉打磨代码实现。",
+        "已通过 flutter analyze、flutter test 和 flutter build windows --debug 验证。",
+        "Windows 通知弹出和通知点击跳转仍需在实际运行环境中手动验收。"
+      ]
     },
     {
       "id": "M3",
       "title": "打包与交付 (MSIX/MSI + 验收)",
-      "deadline_days": 3
+      "deadline_days": 3,
+      "status": "pending"
     }
   ],
   "tasks": [
@@ -35,6 +49,11 @@
       "milestone": "M1",
       "title": "初始化仓库与 Flutter 框架骨架",
       "description": "创建 Flutter windows 项目，初始化 git，添加桌面与 UI 依赖。",
+      "status": "completed",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已包含 Windows runner、Flutter 入口和 provider/sqflite/path_provider 依赖。"
+      ],
       "commands": [
         "git init",
         "flutter create . --platforms=windows",
@@ -52,6 +71,11 @@
       "milestone": "M1",
       "title": "实现 Split View + 侧栏 + 详情面板 UI 骨架",
       "description": "实现左侧侧栏（项目/列表）、右侧任务详情的响应式布局，风格接近 Cupertino。",
+      "status": "completed",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已实现可折叠侧栏、任务列表、详情面板和紧凑布局下的详情页跳转。"
+      ],
       "commands": [
         "实现 UI 代码（智能体执行代码生成任务）",
         "flutter run -d windows"
@@ -67,6 +91,11 @@
       "milestone": "M1",
       "title": "任务模型与本地持久化（SQLite）",
       "description": "定义任务数据模型并使用 SQLite 在本地持久化（重启后数据保留）。",
+      "status": "completed",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已定义任务/项目模型、SQLite 表结构、仓储层 CRUD 和基础数据层测试。"
+      ],
       "commands": [
         "flutter pub add sqflite_common_ffi",
         "实现数据层并编写初始化脚本（智能体生成）",
@@ -83,6 +112,11 @@
       "milestone": "M2",
       "title": "任务 CRUD + 列表交互（滑动手势、快速添加）",
       "description": "完成完整的创建、读取、更新、删除流程，支持右滑标记完成、左滑删除、顶部快速新增输入或悬浮按钮。",
+      "status": "implemented",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已实现顶部快速新增、详情编辑保存、删除确认、列表左滑删除带 Undo、右滑切换完成状态。"
+      ],
       "commands": [
         "实现 UI 与交互逻辑（智能体代码任务）",
         "flutter run -d windows"
@@ -99,6 +133,12 @@
       "milestone": "M2",
       "title": "提醒与 Windows 通知",
       "description": "实现本地提醒调度并在到时触发 Windows 通知（Toast）。",
+      "status": "implemented_pending_manual_acceptance",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已接入 flutter_local_notifications Windows 实现，保存未来 due_at 时调度单次通知，通知 payload 可定位任务。",
+        "重复通知不在 Windows 插件支持范围内；通知弹出和点击跳转需实际运行后手动验收。"
+      ],
       "commands": [
         "flutter pub add flutter_local_notifications (或适配 Windows 的通知插件)",
         "实现本地调度逻辑并注册通知通道",
@@ -115,6 +155,11 @@
       "milestone": "M2",
       "title": "搜索、筛选与键盘快捷键",
       "description": "实现关键词搜索、筛选视图（全部/未完成/今天/过期）与常用快捷键。",
+      "status": "implemented",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已实现实时搜索、全部/未完成/今天/过期筛选，以及 Ctrl+N、Ctrl+F、Space 快捷键。"
+      ],
       "commands": [
         "实现搜索与筛选逻辑（智能体生成）",
         "添加快捷键监听（Ctrl+N, Ctrl+F, Space 切换完成）",
@@ -132,6 +177,11 @@
       "milestone": "M2",
       "title": "视觉打磨：圆角卡片、模糊背景与动效",
       "description": "应用 Cupertino 风格 tokens，加入模糊背景、圆角卡片、基础动画与主题（浅/暗）。",
+      "status": "implemented",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已加入渐变背景、光晕、玻璃卡片、圆角列表项、状态徽章和基础动效。"
+      ],
       "commands": [
         "实现样式与动画（智能体生成）",
         "flutter run -d windows"
@@ -191,6 +241,20 @@
       "artifacts": ["源码仓库压缩包", "安装包", "文档集合"]
     }
   ],
+  "execution_status": {
+    "current_milestone": "M2",
+    "overall_status": "in_progress",
+    "last_updated": "2026-04-19",
+    "blockers": [],
+    "verification": [
+      "Flutter 3.41.7 已定位并可执行。",
+      "flutter pub get 通过。",
+      "flutter analyze 通过。",
+      "flutter test 通过。",
+      "flutter build windows --debug 通过。"
+    ],
+    "next_recommended_tasks": ["T5_manual_acceptance", "T8", "T9"]
+  },
   "delivery_requirements": {
     "must_have": [
       "可安装的 MSIX/MSI 安装包",

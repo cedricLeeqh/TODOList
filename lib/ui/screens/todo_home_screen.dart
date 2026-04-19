@@ -1,67 +1,227 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/task_item.dart';
 import '../../state/todo_app_state.dart';
 
-class TodoHomeScreen extends StatelessWidget {
+class TodoHomeScreen extends StatefulWidget {
   const TodoHomeScreen({super.key});
+
+  @override
+  State<TodoHomeScreen> createState() => _TodoHomeScreenState();
+}
+
+class _TodoHomeScreenState extends State<TodoHomeScreen> {
+  late final TextEditingController _quickAddController;
+  late final TextEditingController _searchController;
+  late final FocusNode _searchFocusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _quickAddController = TextEditingController();
+    _searchController = TextEditingController();
+    _searchFocusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _quickAddController.dispose();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitQuickAdd(TodoAppState state) async {
+    final title = _quickAddController.text.trim();
+    if (title.isEmpty) {
+      return;
+    }
+    _quickAddController.clear();
+    await state.createTask(title: title);
+  }
+
+  void _focusSearch() {
+    _searchFocusNode.requestFocus();
+    _searchController.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _searchController.text.length,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<TodoAppState>(
       builder: (context, state, child) {
-        return Scaffold(
-          body: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: state.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : LayoutBuilder(
-                      builder: (context, constraints) {
-                        final width = constraints.maxWidth;
-                        final isCompact = width < 900;
-                        final showSidebar = !state.isSidebarCollapsed || !isCompact;
-                        final showDetailsInline = width >= 1180;
-                        final selectedTask = state.selectedTask;
+        final shortcuts = <ShortcutActivator, Intent>{
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+              const _CreateTaskIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+              const _FocusSearchIntent(),
+          const SingleActivator(LogicalKeyboardKey.space):
+              const _ToggleSelectedTaskIntent(),
+        };
 
-                        return Row(
-                          children: [
-                            if (showSidebar)
-                              SizedBox(
-                                width: state.isSidebarCollapsed && !isCompact ? 90 : 260,
-                                child: _SidebarPane(compact: state.isSidebarCollapsed),
-                              ),
-                            if (showSidebar) const SizedBox(width: 16),
-                            Expanded(
-                              flex: showDetailsInline ? 6 : 7,
-                              child: _TaskListPane(
-                                isCompact: isCompact,
-                                showInlineDetails: showDetailsInline,
-                                showSidebar: showSidebar,
-                              ),
-                            ),
-                            if (showDetailsInline) const SizedBox(width: 16),
-                            if (showDetailsInline)
-                              Expanded(
-                                flex: 5,
-                                child: _TaskDetailPane(task: selectedTask),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-            ),
+        final actions = <Type, Action<Intent>>{
+          _CreateTaskIntent: CallbackAction<_CreateTaskIntent>(
+            onInvoke: (intent) => state.createTask(),
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: context.read<TodoAppState>().createTask,
-            backgroundColor: const Color(0xFF007AFF),
-            foregroundColor: Colors.white,
-            icon: const Icon(Icons.add),
-            label: const Text('New Task'),
+          _FocusSearchIntent: CallbackAction<_FocusSearchIntent>(
+            onInvoke: (intent) => _focusSearch(),
+          ),
+          _ToggleSelectedTaskIntent: CallbackAction<_ToggleSelectedTaskIntent>(
+            onInvoke: (intent) => state.toggleSelectedTaskDone(),
+          ),
+        };
+
+        return Shortcuts(
+          shortcuts: shortcuts,
+          child: Actions(
+            actions: actions,
+            child: Focus(
+              autofocus: true,
+              child: Scaffold(
+                backgroundColor: const Color(0xFFE7EEF8),
+                body: DecoratedBox(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFF8FBFF),
+                        Color(0xFFE6EEF8),
+                        Color(0xFFD7E7FB),
+                      ],
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      const Positioned(
+                        top: -120,
+                        right: -80,
+                        child: _Aura(
+                          size: 320,
+                          colors: [Color(0x33007AFF), Color(0x00FFFFFF)],
+                        ),
+                      ),
+                      const Positioned(
+                        left: -100,
+                        bottom: -140,
+                        child: _Aura(
+                          size: 280,
+                          colors: [Color(0x33FF8A65), Color(0x00FFFFFF)],
+                        ),
+                      ),
+                      SafeArea(
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: state.isLoading
+                              ? const Center(child: CircularProgressIndicator())
+                              : LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final width = constraints.maxWidth;
+                                    final isCompact = width < 980;
+                                    final showSidebar =
+                                        !state.isSidebarCollapsed || !isCompact;
+                                    final showDetailsInline = width >= 1260;
+
+                                    if (_searchController.text !=
+                                        state.searchQuery) {
+                                      _searchController.value =
+                                          TextEditingValue(
+                                        text: state.searchQuery,
+                                        selection: TextSelection.collapsed(
+                                          offset: state.searchQuery.length,
+                                        ),
+                                      );
+                                    }
+
+                                    return Row(
+                                      children: [
+                                        if (showSidebar)
+                                          SizedBox(
+                                            width: state.isSidebarCollapsed &&
+                                                    !isCompact
+                                                ? 92
+                                                : 280,
+                                            child: _SidebarPane(
+                                              compact: state.isSidebarCollapsed,
+                                            ),
+                                          ),
+                                        if (showSidebar)
+                                          const SizedBox(width: 16),
+                                        Expanded(
+                                          flex: showDetailsInline ? 6 : 7,
+                                          child: _TaskListPane(
+                                            isCompact: isCompact,
+                                            showInlineDetails:
+                                                showDetailsInline,
+                                            showSidebar: showSidebar,
+                                            quickAddController:
+                                                _quickAddController,
+                                            searchController: _searchController,
+                                            searchFocusNode: _searchFocusNode,
+                                            onQuickAdd: () =>
+                                                _submitQuickAdd(state),
+                                          ),
+                                        ),
+                                        if (showDetailsInline)
+                                          const SizedBox(width: 16),
+                                        if (showDetailsInline)
+                                          Expanded(
+                                            flex: 5,
+                                            child: _TaskDetailPane(
+                                              task: state.selectedTask,
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                floatingActionButton: FloatingActionButton.extended(
+                  onPressed: () => state.createTask(),
+                  backgroundColor: const Color(0xFF007AFF),
+                  foregroundColor: Colors.white,
+                  icon: const Icon(Icons.add),
+                  label: const Text('New Task'),
+                ),
+              ),
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+class _Aura extends StatelessWidget {
+  const _Aura({
+    required this.size,
+    required this.colors,
+  });
+
+  final double size;
+  final List<Color> colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: colors),
+        ),
+      ),
     );
   }
 }
@@ -75,22 +235,28 @@ class _GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFE3E9F2)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x120F172A),
-            blurRadius: 24,
-            offset: Offset(0, 12),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.74),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x150F172A),
+                blurRadius: 28,
+                offset: Offset(0, 14),
+              ),
+            ],
           ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: child,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: child,
+          ),
+        ),
       ),
     );
   }
@@ -112,9 +278,21 @@ class _SidebarPane extends StatelessWidget {
             children: [
               if (!compact)
                 const Expanded(
-                  child: Text(
-                    'Projects',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Projects',
+                        style: TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.w800),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Curated spaces for your day',
+                        style:
+                            TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                      ),
+                    ],
                   ),
                 ),
               IconButton(
@@ -124,7 +302,7 @@ class _SidebarPane extends StatelessWidget {
               ),
             ],
           ),
-          if (!compact) const SizedBox(height: 12),
+          if (!compact) const SizedBox(height: 18),
           Expanded(
             child: ListView.separated(
               itemCount: state.projects.length,
@@ -134,29 +312,36 @@ class _SidebarPane extends StatelessWidget {
                 final selected = project.id == state.currentProjectId;
                 return InkWell(
                   onTap: () => state.selectProject(project.id),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(22),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
                     padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 10 : 14,
-                      vertical: 14,
+                      horizontal: compact ? 10 : 16,
+                      vertical: compact ? 14 : 16,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      color: selected
-                          ? project.color.withValues(alpha: 0.12)
-                          : const Color(0xFFF7F9FC),
+                      borderRadius: BorderRadius.circular(22),
+                      gradient: selected
+                          ? LinearGradient(
+                              colors: [
+                                project.color.withValues(alpha: 0.18),
+                                Colors.white,
+                              ],
+                            )
+                          : null,
+                      color: selected ? null : const Color(0xFFF7FAFD),
                       border: Border.all(
                         color: selected
-                            ? project.color.withValues(alpha: 0.35)
-                            : const Color(0xFFE8EDF5),
+                            ? project.color.withValues(alpha: 0.45)
+                            : const Color(0xFFE4EBF4),
                       ),
                     ),
                     child: compact
                         ? Center(
                             child: Container(
-                              width: 12,
-                              height: 12,
+                              width: 14,
+                              height: 14,
                               decoration: BoxDecoration(
                                 color: project.color,
                                 shape: BoxShape.circle,
@@ -166,8 +351,8 @@ class _SidebarPane extends StatelessWidget {
                         : Row(
                             children: [
                               Container(
-                                width: 12,
-                                height: 12,
+                                width: 14,
+                                height: 14,
                                 decoration: BoxDecoration(
                                   color: project.color,
                                   shape: BoxShape.circle,
@@ -179,7 +364,7 @@ class _SidebarPane extends StatelessWidget {
                                   project.name,
                                   style: const TextStyle(
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -201,26 +386,36 @@ class _TaskListPane extends StatelessWidget {
     required this.isCompact,
     required this.showInlineDetails,
     required this.showSidebar,
+    required this.quickAddController,
+    required this.searchController,
+    required this.searchFocusNode,
+    required this.onQuickAdd,
   });
 
   final bool isCompact;
   final bool showInlineDetails;
   final bool showSidebar;
+  final TextEditingController quickAddController;
+  final TextEditingController searchController;
+  final FocusNode searchFocusNode;
+  final Future<void> Function() onQuickAdd;
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<TodoAppState>();
     final currentProject = state.currentProject;
+    final tasks = state.visibleTasks;
 
     return _GlassCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (isCompact)
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(right: 8, top: 6),
                   child: IconButton.filledTonal(
                     onPressed: state.toggleSidebar,
                     icon: Icon(showSidebar ? Icons.menu_open : Icons.menu),
@@ -234,39 +429,143 @@ class _TaskListPane extends StatelessWidget {
                     Text(
                       currentProject?.name ?? 'Tasks',
                       style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.4,
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      '${state.tasks.length} item${state.tasks.length == 1 ? '' : 's'}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Color(0xFF6B7280),
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _InfoPill(
+                          label: '${tasks.length} visible',
+                          icon: Icons.visibility_outlined,
+                        ),
+                        _InfoPill(
+                          label: '${state.openTaskCount} open',
+                          icon: Icons.circle_outlined,
+                        ),
+                        const _InfoPill(
+                          label: 'Ctrl+N new',
+                          icon: Icons.keyboard_command_key,
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
               FilledButton.icon(
-                onPressed: state.createTask,
+                onPressed: () => state.createTask(),
                 icon: const Icon(Icons.add),
                 label: Text(isCompact ? 'Add' : 'Add Task'),
               ),
             ],
           ),
           const SizedBox(height: 18),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.62),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFD9E5F2)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: quickAddController,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      hintText: 'Quick add a task and press Enter',
+                      prefixIcon: const Icon(Icons.bolt_rounded),
+                      suffixIcon: IconButton(
+                        onPressed: onQuickAdd,
+                        icon: const Icon(Icons.arrow_upward_rounded),
+                        tooltip: 'Add task',
+                      ),
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.88),
+                      border: _fieldBorder,
+                      enabledBorder: _fieldBorder,
+                      focusedBorder: _focusedFieldBorder,
+                    ),
+                    onSubmitted: (_) => onQuickAdd(),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: searchController,
+                          focusNode: searchFocusNode,
+                          decoration: InputDecoration(
+                            hintText: 'Search tasks, notes, reminders',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: state.searchQuery.isEmpty
+                                ? null
+                                : IconButton(
+                                    onPressed: () {
+                                      searchController.clear();
+                                      state.setSearchQuery('');
+                                    },
+                                    icon: const Icon(Icons.close),
+                                    tooltip: 'Clear search',
+                                  ),
+                            filled: true,
+                            fillColor: Colors.white.withValues(alpha: 0.88),
+                            border: _fieldBorder,
+                            enabledBorder: _fieldBorder,
+                            focusedBorder: _focusedFieldBorder,
+                          ),
+                          onChanged: state.setSearchQuery,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: TaskListFilter.values.map((filter) {
+                      final selected = filter == state.activeFilter;
+                      return ChoiceChip(
+                        label: Text(filter.label),
+                        selected: selected,
+                        onSelected: (_) => state.setFilter(filter),
+                        selectedColor: const Color(0x33007AFF),
+                        side: BorderSide(
+                          color: selected
+                              ? const Color(0xFF6BA8FF)
+                              : const Color(0xFFD8E2EF),
+                        ),
+                        labelStyle: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: selected
+                              ? const Color(0xFF0056C7)
+                              : const Color(0xFF475569),
+                        ),
+                      );
+                    }).toList(growable: false),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
           Expanded(
-            child: state.tasks.isEmpty
-                ? const _EmptyState()
+            child: tasks.isEmpty
+                ? _EmptyState(hasFilters: state.searchQuery.isNotEmpty)
                 : ListView.separated(
-                    itemCount: state.tasks.length,
+                    itemCount: tasks.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
-                      final task = state.tasks[index];
+                      final task = tasks[index];
                       final selected = task.id == state.selectedTaskId;
                       return _TaskListTile(
+                        key: ValueKey(task.id),
                         task: task,
                         selected: selected,
                         onTap: () async {
@@ -276,14 +575,21 @@ class _TaskListPane extends StatelessWidget {
                               MaterialPageRoute<void>(
                                 builder: (context) => Consumer<TodoAppState>(
                                   builder: (context, state, child) => Scaffold(
-                                    backgroundColor: const Color(0xFFF4F7FB),
+                                    backgroundColor: const Color(0xFFE7EEF8),
                                     appBar: AppBar(
                                       backgroundColor: Colors.transparent,
                                       elevation: 0,
                                     ),
                                     body: Padding(
-                                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
-                                      child: _TaskDetailPane(task: state.selectedTask),
+                                      padding: const EdgeInsets.fromLTRB(
+                                        18,
+                                        0,
+                                        18,
+                                        18,
+                                      ),
+                                      child: _TaskDetailPane(
+                                        task: state.selectedTask,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -299,10 +605,60 @@ class _TaskListPane extends StatelessWidget {
       ),
     );
   }
+
+  static final OutlineInputBorder _fieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: const BorderSide(color: Color(0xFFD7E2EE)),
+  );
+
+  static final OutlineInputBorder _focusedFieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: const BorderSide(color: Color(0xFF80B6FF), width: 1.4),
+  );
+}
+
+class _InfoPill extends StatelessWidget {
+  const _InfoPill({
+    required this.label,
+    required this.icon,
+  });
+
+  final String label;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.66),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFFDDE6F1)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: const Color(0xFF64748B)),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Color(0xFF475569),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _TaskListTile extends StatelessWidget {
   const _TaskListTile({
+    required super.key,
     required this.task,
     required this.selected,
     required this.onTap,
@@ -315,70 +671,232 @@ class _TaskListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.read<TodoAppState>();
-    final dueLabel = task.dueAt == null
-        ? 'No due date'
-        : '${task.dueAt!.year}-${task.dueAt!.month.toString().padLeft(2, '0')}-${task.dueAt!.day.toString().padLeft(2, '0')}';
+    final dueLabel = _formatDueDate(task.dueAt);
+    final isOverdue = task.dueAt != null &&
+        task.dueAt!.isBefore(DateTime.now()) &&
+        !task.isDone;
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(22),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          color: selected ? const Color(0xFFEAF3FF) : const Color(0xFFF9FBFD),
-          border: Border.all(
-            color: selected ? const Color(0xFF8ABAFD) : const Color(0xFFE6ECF3),
-          ),
-        ),
-        child: Row(
-          children: [
-            Checkbox(
-              value: task.isDone,
-              onChanged: (value) =>
-                  state.toggleTaskDone(task, value ?? false),
-              activeColor: const Color(0xFF007AFF),
-              shape: const CircleBorder(),
+    return Dismissible(
+      key: key!,
+      background: _SwipeActionBackground(
+        alignment: Alignment.centerLeft,
+        color: const Color(0xFF0FA968),
+        icon: task.isDone ? Icons.radio_button_unchecked : Icons.check_circle,
+        label: task.isDone ? 'Reopen' : 'Complete',
+      ),
+      secondaryBackground: const _SwipeActionBackground(
+        alignment: Alignment.centerRight,
+        color: Color(0xFFCC3D2E),
+        icon: Icons.delete_outline,
+        label: 'Delete',
+      ),
+      confirmDismiss: (direction) async {
+        if (direction == DismissDirection.startToEnd) {
+          await state.toggleTaskDone(task, !task.isDone);
+          return false;
+        }
+
+        await state.deleteTask(task);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text('Deleted "${task.title}"'),
+                action: SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () => state.restoreDeletedTask(task),
+                ),
+              ),
+            );
+        }
+        return true;
+      },
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: selected
+                ? const LinearGradient(
+                    colors: [Color(0xFFEAF4FF), Color(0xFFFDFEFF)],
+                  )
+                : null,
+            color: selected ? null : const Color(0xFFF8FBFE),
+            border: Border.all(
+              color:
+                  selected ? const Color(0xFF8CBEFF) : const Color(0xFFE0E8F2),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          child: Row(
+            children: [
+              Checkbox(
+                value: task.isDone,
+                onChanged: (value) =>
+                    state.toggleTaskDone(task, value ?? false),
+                activeColor: const Color(0xFF007AFF),
+                shape: const CircleBorder(),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            task.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              decoration: task.isDone
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        if (task.isDone)
+                          const _MiniStatusBadge(
+                            label: 'Done',
+                            color: Color(0xFFDBF5E7),
+                            textColor: Color(0xFF117A48),
+                          )
+                        else if (isOverdue)
+                          const _MiniStatusBadge(
+                            label: 'Overdue',
+                            color: Color(0xFFFEE2E2),
+                            textColor: Color(0xFFB42318),
+                          )
+                        else if (task.dueAt != null)
+                          const _MiniStatusBadge(
+                            label: 'Scheduled',
+                            color: Color(0xFFE0F2FE),
+                            textColor: Color(0xFF075985),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      task.notes.isEmpty ? 'No notes yet' : task.notes,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF6B7280),
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    task.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    dueLabel,
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 12,
+                      color: isOverdue
+                          ? const Color(0xFFB42318)
+                          : const Color(0xFF64748B),
                       fontWeight: FontWeight.w700,
-                      decoration: task.isDone ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    task.notes.isEmpty ? 'No notes yet' : task.notes,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF6B7280),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Swipe to act',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF94A3B8),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              dueLabel,
-              style: const TextStyle(
-                fontSize: 12,
-                color: Color(0xFF94A3B8),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwipeActionBackground extends StatelessWidget {
+  const _SwipeActionBackground({
+    required this.alignment,
+    required this.color,
+    required this.icon,
+    required this.label,
+  });
+
+  final Alignment alignment;
+  final Color color;
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final isStart = alignment == Alignment.centerLeft;
+    return Container(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      padding: EdgeInsets.only(left: isStart ? 22 : 0, right: isStart ? 0 : 22),
+      alignment: alignment,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!isStart) Text(label, style: _swipeTextStyle),
+          if (!isStart) const SizedBox(width: 8),
+          Icon(icon, color: Colors.white),
+          if (isStart) const SizedBox(width: 8),
+          if (isStart) Text(label, style: _swipeTextStyle),
+        ],
+      ),
+    );
+  }
+
+  static const TextStyle _swipeTextStyle = TextStyle(
+    color: Colors.white,
+    fontWeight: FontWeight.w800,
+  );
+}
+
+class _MiniStatusBadge extends StatelessWidget {
+  const _MiniStatusBadge({
+    required this.label,
+    required this.color,
+    required this.textColor,
+  });
+
+  final String label;
+  final Color color;
+  final Color textColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: textColor,
+          ),
         ),
       ),
     );
@@ -397,6 +915,7 @@ class _TaskDetailPane extends StatefulWidget {
 class _TaskDetailPaneState extends State<_TaskDetailPane> {
   late final TextEditingController _titleController;
   late final TextEditingController _notesController;
+  DateTime? _draftDueAt;
 
   @override
   void initState() {
@@ -409,7 +928,8 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
   @override
   void didUpdateWidget(covariant _TaskDetailPane oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.task?.id != widget.task?.id) {
+    if (oldWidget.task?.id != widget.task?.id ||
+        oldWidget.task?.updatedAt != widget.task?.updatedAt) {
       _syncFromWidget();
     }
   }
@@ -424,6 +944,39 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
   void _syncFromWidget() {
     _titleController.text = widget.task?.title ?? '';
     _notesController.text = widget.task?.notes ?? '';
+    _draftDueAt = widget.task?.dueAt;
+  }
+
+  Future<void> _pickDueDate() async {
+    final now = DateTime.now();
+    final initial = _draftDueAt ?? now.add(const Duration(hours: 1));
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: now.subtract(const Duration(days: 365)),
+      lastDate: now.add(const Duration(days: 3650)),
+    );
+    if (pickedDate == null || !mounted) {
+      return;
+    }
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (pickedTime == null) {
+      return;
+    }
+
+    setState(() {
+      _draftDueAt = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        pickedTime.hour,
+        pickedTime.minute,
+      );
+    });
   }
 
   @override
@@ -449,14 +1002,23 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
           children: [
             const Text(
               'Task Details',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Edit the task, assign a reminder, then save to persist locally.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 18),
             TextField(
               controller: _titleController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Title',
-                border: OutlineInputBorder(),
+                border: _fieldBorder,
+                enabledBorder: _fieldBorder,
+                focusedBorder: _focusedFieldBorder,
+                filled: true,
+                fillColor: Colors.white.withValues(alpha: 0.9),
               ),
             ),
             const SizedBox(height: 14),
@@ -464,21 +1026,25 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
               controller: _notesController,
               minLines: 6,
               maxLines: 10,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Notes',
                 alignLabelWithHint: true,
-                border: OutlineInputBorder(),
+                border: _fieldBorder,
+                enabledBorder: _fieldBorder,
+                focusedBorder: _focusedFieldBorder,
+                filled: true,
+                fillColor: Colors.white.withValues(alpha: 0.9),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   child: _ReadonlyField(
                     label: 'Due Date',
-                    value: task.dueAt == null
+                    value: _draftDueAt == null
                         ? 'Not scheduled'
-                        : '${task.dueAt!.year}-${task.dueAt!.month.toString().padLeft(2, '0')}-${task.dueAt!.day.toString().padLeft(2, '0')}',
+                        : _formatDueDate(_draftDueAt, includeTime: true),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -486,9 +1052,33 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                   child: SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Completed'),
+                    subtitle: const Text('Space toggles selected task'),
                     value: task.isDone,
                     onChanged: (value) => state.toggleTaskDone(task, value),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: _pickDueDate,
+                  icon: const Icon(Icons.schedule),
+                  label: const Text('Set Reminder'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _draftDueAt == null
+                      ? null
+                      : () {
+                          setState(() {
+                            _draftDueAt = null;
+                          });
+                        },
+                  icon: const Icon(Icons.event_busy),
+                  label: const Text('Clear Reminder'),
                 ),
               ],
             ),
@@ -503,6 +1093,8 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                             ? 'Untitled Task'
                             : _titleController.text.trim(),
                         notes: _notesController.text.trim(),
+                        dueAt: _draftDueAt,
+                        clearDueAt: _draftDueAt == null,
                       ),
                     );
                     if (context.mounted) {
@@ -536,7 +1128,20 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                       ),
                     );
                     if (confirmed == true) {
-                      await state.deleteSelectedTask();
+                      final deletedTask = task;
+                      await state.deleteTask(deletedTask);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Deleted "${deletedTask.title}"'),
+                            action: SnackBarAction(
+                              label: 'Undo',
+                              onPressed: () =>
+                                  state.restoreDeletedTask(deletedTask),
+                            ),
+                          ),
+                        );
+                      }
                       if (context.mounted && Navigator.of(context).canPop()) {
                         Navigator.of(context).pop();
                       }
@@ -554,6 +1159,16 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
       ),
     );
   }
+
+  static final OutlineInputBorder _fieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: const BorderSide(color: Color(0xFFD7E2EE)),
+  );
+
+  static final OutlineInputBorder _focusedFieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: const BorderSide(color: Color(0xFF80B6FF), width: 1.4),
+  );
 }
 
 class _ReadonlyField extends StatelessWidget {
@@ -569,9 +1184,9 @@ class _ReadonlyField extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
+        color: const Color(0xFFF7FAFD),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: const Color(0xFFDCE6F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -586,13 +1201,13 @@ class _ReadonlyField extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               value,
               style: const TextStyle(
                 fontSize: 14,
                 color: Color(0xFF0F172A),
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
@@ -603,27 +1218,87 @@ class _ReadonlyField extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({required this.hasFilters});
+
+  final bool hasFilters;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: const [
-          Icon(Icons.inbox_rounded, size: 52, color: Color(0xFF94A3B8)),
-          SizedBox(height: 12),
-          Text(
-            'No tasks yet',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        children: [
+          Container(
+            width: 84,
+            height: 84,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.8),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.inbox_rounded,
+              size: 42,
+              color: Color(0xFF78A6E5),
+            ),
           ),
-          SizedBox(height: 6),
+          const SizedBox(height: 16),
           Text(
-            'Create a task to start filling this project.',
-            style: TextStyle(fontSize: 14, color: Color(0xFF64748B)),
+            hasFilters ? 'No matching tasks' : 'No tasks yet',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            hasFilters
+                ? 'Try a different filter or clear your search query.'
+                : 'Create a task to start filling this project.',
+            style: const TextStyle(fontSize: 14, color: Color(0xFF64748B)),
           ),
         ],
       ),
     );
   }
+}
+
+String _formatDueDate(DateTime? dateTime, {bool includeTime = false}) {
+  if (dateTime == null) {
+    return 'No due date';
+  }
+
+  final today = DateTime.now();
+  final dateOnly = DateTime(dateTime.year, dateTime.month, dateTime.day);
+  final todayOnly = DateTime(today.year, today.month, today.day);
+  final difference = dateOnly.difference(todayOnly).inDays;
+
+  String label;
+  if (difference == 0) {
+    label = 'Today';
+  } else if (difference == 1) {
+    label = 'Tomorrow';
+  } else if (difference == -1) {
+    label = 'Yesterday';
+  } else {
+    label =
+        '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
+  }
+
+  if (!includeTime) {
+    return label;
+  }
+
+  final hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
+  final minute = dateTime.minute.toString().padLeft(2, '0');
+  final suffix = dateTime.hour >= 12 ? 'PM' : 'AM';
+  return '$label, $hour:$minute $suffix';
+}
+
+class _CreateTaskIntent extends Intent {
+  const _CreateTaskIntent();
+}
+
+class _FocusSearchIntent extends Intent {
+  const _FocusSearchIntent();
+}
+
+class _ToggleSelectedTaskIntent extends Intent {
+  const _ToggleSelectedTaskIntent();
 }

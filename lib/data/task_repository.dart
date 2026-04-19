@@ -39,6 +39,30 @@ class TaskRepository {
     return rows.map(TaskItem.fromMap).toList();
   }
 
+  Future<List<TaskItem>> loadAllTasks() async {
+    final db = await _database.open();
+    final rows = await db.query(
+      'tasks',
+      orderBy:
+          'project_id ASC, is_done ASC, due_at IS NULL ASC, due_at ASC, updated_at DESC',
+    );
+    return rows.map(TaskItem.fromMap).toList();
+  }
+
+  Future<TaskItem?> loadTaskById(int taskId) async {
+    final db = await _database.open();
+    final rows = await db.query(
+      'tasks',
+      where: 'id = ?',
+      whereArgs: [taskId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return null;
+    }
+    return TaskItem.fromMap(rows.first);
+  }
+
   Future<TaskItem> createTask(TaskItem task) async {
     final db = await _database.open();
     final id = await db.insert('tasks', task.toMap()..remove('id'));
@@ -65,7 +89,8 @@ class TaskRepository {
   }
 
   Future<void> _ensureDefaultProject(Database db) async {
-    final countRows = await db.rawQuery('SELECT COUNT(*) AS count FROM projects');
+    final countRows =
+        await db.rawQuery('SELECT COUNT(*) AS count FROM projects');
     final existing = (countRows.first['count'] as int?) ?? 0;
     if (existing > 0) {
       return;
