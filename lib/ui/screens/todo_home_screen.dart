@@ -1052,16 +1052,17 @@ class _TaskDetailPane extends StatefulWidget {
 class _TaskDetailPaneState extends State<_TaskDetailPane> {
   late final TextEditingController _titleController;
   late final TextEditingController _notesController;
-  late final TextEditingController _plannedMinutesController;
+  late final TextEditingController _durationValueController;
   DateTime? _draftDueAt;
   TaskPriority _draftPriority = TaskPriority.normal;
+  TaskDurationUnit _draftDurationUnit = TaskDurationUnit.hour;
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController();
     _notesController = TextEditingController();
-    _plannedMinutesController = TextEditingController();
+    _durationValueController = TextEditingController();
     _syncFromWidget();
   }
 
@@ -1078,7 +1079,7 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
   void dispose() {
     _titleController.dispose();
     _notesController.dispose();
-    _plannedMinutesController.dispose();
+    _durationValueController.dispose();
     super.dispose();
   }
 
@@ -1087,9 +1088,10 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
     _notesController.text = widget.task?.notes ?? '';
     _draftDueAt = widget.task?.dueAt;
     _draftPriority = widget.task?.priority ?? TaskPriority.normal;
-    _plannedMinutesController.text = _plannedHoursText(
-      widget.task?.plannedMinutes ?? 60,
-    );
+    final plannedMinutes = widget.task?.plannedMinutes ?? 60;
+    _draftDurationUnit = TaskDurationUnit.bestFitForMinutes(plannedMinutes);
+    _durationValueController.text =
+        _durationValueText(plannedMinutes, _draftDurationUnit);
   }
 
   Future<void> _pickDueDate() async {
@@ -1224,19 +1226,16 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: TextField(
-                    controller: _plannedMinutesController,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: '计划时长（小时）',
-                      helperText: '用于后延低优先级任务截止时间',
-                      border: _fieldBorder,
-                      enabledBorder: _fieldBorder,
-                      focusedBorder: _focusedFieldBorder,
-                      filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.9),
-                    ),
+                  child: _DurationInput(
+                    controller: _durationValueController,
+                    unit: _draftDurationUnit,
+                    labelText: '计划时长',
+                    helperText: '小时/天/周/月，用于排程后延',
+                    onUnitChanged: (unit) {
+                      setState(() {
+                        _draftDurationUnit = unit;
+                      });
+                    },
                   ),
                 ),
               ],
@@ -1275,6 +1274,13 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                         },
                   icon: const Icon(Icons.event_busy),
                   label: const Text('清除截止时间'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: task.dueAt == null
+                      ? null
+                      : () => _showDelayDialog(context, state, task),
+                  icon: const Icon(Icons.more_time_rounded),
+                  label: const Text('延期'),
                 ),
               ],
             ),
@@ -1359,9 +1365,33 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
   }
 
   int _parsePlannedMinutes() {
-    final parsedHours =
-        int.tryParse(_plannedMinutesController.text.trim()) ?? 1;
-    return parsedHours.clamp(1, 24) * 60;
+    final parsed = int.tryParse(_durationValueController.text.trim()) ?? 1;
+    return parsed.clamp(1, 999) * _draftDurationUnit.minutes;
+  }
+
+  Future<void> _showDelayDialog(
+    BuildContext context,
+    TodoAppState state,
+    TaskItem task,
+  ) async {
+    final result = await showDialog<_DurationSelection>(
+      context: context,
+      builder: (context) => const _DelayTaskDialog(),
+    );
+    if (result == null || !context.mounted) {
+      return;
+    }
+
+    await state.delayTask(
+      task,
+      value: result.value,
+      unit: result.unit,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已延期 ${result.value} ${result.unit.label}')),
+      );
+    }
   }
 
   static final OutlineInputBorder _fieldBorder = OutlineInputBorder(
@@ -1373,6 +1403,149 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
     borderRadius: BorderRadius.circular(18),
     borderSide: const BorderSide(color: Color(0xFF80B6FF), width: 1.4),
   );
+}
+
+class _DurationInput extends StatelessWidget {
+  const _DurationInput({
+    required this.controller,
+    required this.unit,
+    required this.labelText,
+    required this.helperText,
+    required this.onUnitChanged,
+  });
+
+  final TextEditingController controller;
+  final TaskDurationUnit unit;
+  final String labelText;
+  final String helperText;
+  final ValueChanged<TaskDurationUnit> onUnitChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        labelText: labelText,
+        helperText: helperText,
+        suffixIcon: Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<TaskDurationUnit>(
+              value: unit,
+              items: TaskDurationUnit.values
+                  .map(
+                    (unit) => DropdownMenuItem<TaskDurationUnit>(
+                      value: unit,
+                      child: Text(unit.label),
+                    ),
+                  )
+                  .toList(growable: false),
+              onChanged: (unit) {
+                if (unit != null) {
+                  onUnitChanged(unit);
+                }
+              },
+            ),
+          ),
+        ),
+        border: _fieldBorder,
+        enabledBorder: _fieldBorder,
+        focusedBorder: _focusedFieldBorder,
+        filled: true,
+        fillColor: Colors.white.withValues(alpha: 0.9),
+      ),
+    );
+  }
+
+  static final OutlineInputBorder _fieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: const BorderSide(color: Color(0xFFD7E2EE)),
+  );
+
+  static final OutlineInputBorder _focusedFieldBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: const BorderSide(color: Color(0xFF80B6FF), width: 1.4),
+  );
+}
+
+class _DurationSelection {
+  const _DurationSelection({
+    required this.value,
+    required this.unit,
+  });
+
+  final int value;
+  final TaskDurationUnit unit;
+}
+
+class _DelayTaskDialog extends StatefulWidget {
+  const _DelayTaskDialog();
+
+  @override
+  State<_DelayTaskDialog> createState() => _DelayTaskDialogState();
+}
+
+class _DelayTaskDialogState extends State<_DelayTaskDialog> {
+  late final TextEditingController _valueController;
+  TaskDurationUnit _unit = TaskDurationUnit.day;
+
+  @override
+  void initState() {
+    super.initState();
+    _valueController = TextEditingController(text: '1');
+  }
+
+  @override
+  void dispose() {
+    _valueController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('延期任务'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('选择要后延的时间。月按 30 天计算。'),
+          const SizedBox(height: 16),
+          _DurationInput(
+            controller: _valueController,
+            unit: _unit,
+            labelText: '延期时长',
+            helperText: '支持小时、天、周、月',
+            onUnitChanged: (unit) {
+              setState(() {
+                _unit = unit;
+              });
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = int.tryParse(_valueController.text.trim()) ?? 1;
+            Navigator.of(context).pop(
+              _DurationSelection(
+                value: value.clamp(1, 999),
+                unit: _unit,
+              ),
+            );
+          },
+          child: const Text('确认延期'),
+        ),
+      ],
+    );
+  }
 }
 
 class _ReadonlyField extends StatelessWidget {
@@ -1492,13 +1665,14 @@ String _formatDueDate(DateTime? dateTime, {bool includeTime = false}) {
   return '$label $hour:$minute';
 }
 
-String _plannedHoursText(int plannedMinutes) {
-  return (plannedMinutes / 60).ceil().clamp(1, 24).toString();
+String _durationValueText(int plannedMinutes, TaskDurationUnit unit) {
+  return (plannedMinutes / unit.minutes).ceil().clamp(1, 999).toString();
 }
 
 String _formatDurationHours(int plannedMinutes) {
-  final hours = (plannedMinutes / 60).ceil().clamp(1, 24);
-  return '$hours 小时';
+  final unit = TaskDurationUnit.bestFitForMinutes(plannedMinutes);
+  final value = (plannedMinutes / unit.minutes).ceil().clamp(1, 999);
+  return '$value ${unit.label}';
 }
 
 Color _priorityBackgroundColor(TaskPriority priority) {

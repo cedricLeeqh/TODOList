@@ -31,7 +31,9 @@ Use this checklist for final manual acceptance on Windows x64.
 - [ ] Quick add creates a task.
 - [ ] Quick add can choose `紧急`, `高级`, or `普通` priority.
 - [ ] Task details can update title and notes.
-- [ ] Task details can update priority, deadline, and planned duration in hours.
+- [ ] Task details can update priority, deadline, and planned duration using hours/days/weeks/months.
+- [ ] Manual delay can postpone a deadline using hours/days/weeks/months.
+- [ ] Delaying a high-priority or urgent task can push lower-priority deadlines back.
 - [ ] List order shows higher-priority tasks before lower-priority tasks.
 - [ ] Adding a higher-priority task pushes lower-priority deadlines back by the higher-priority task duration.
 - [ ] Task completion state persists.

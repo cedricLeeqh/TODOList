@@ -300,6 +300,18 @@
           "任务详情中的计划时长输入单位从分钟改为小时。",
           "列表中的计划时长显示为“X 小时”。"
         ]
+      },
+      {
+        "date": "2026-04-19",
+        "title": "计划时长多单位与手动延期",
+        "status": "completed",
+        "notes": [
+          "计划时长从单一小时输入扩展为数值 + 单位，支持小时/天/周/月。",
+          "月按 30 天换算，底层仍使用 planned_minutes 存储。",
+          "新增手动延期功能，延期单位同样支持小时/天/周/月。",
+          "延期高优先级或紧急任务时，会复用插队规则后延低优先级任务 deadline。",
+          "已新增延期相关测试。"
+        ]
       }
     ],
     "next_recommended_tasks": ["Install MSIX/MSI tooling", "Provide signing certificate", "Generate signed installer"]

@@ -133,5 +133,21 @@ void main() {
       expect(reminders.shownTaskIds, contains(state.selectedTaskId));
       expect(state.activeReminder?.title, 'Due fallback task');
     });
+
+    test('delays a task by the selected duration unit', () async {
+      await state.initialize();
+      final deadline = DateTime(2026, 4, 20, 10, 0);
+
+      await state.createTask(title: 'Delay me', dueAt: deadline);
+      final task = state.selectedTask!;
+
+      await state.delayTask(
+        task,
+        value: 1,
+        unit: TaskDurationUnit.week,
+      );
+
+      expect(state.selectedTask?.dueAt, DateTime(2026, 4, 27, 10, 0));
+    });
   });
 }

@@ -33,7 +33,8 @@ This report covers milestones M1 through M3:
 | Split view layout | Passed | Sidebar, task list, and details are implemented. |
 | Local persistence | Passed | SQLite repository stores projects and tasks locally. |
 | CRUD interactions | Passed | Add, edit, complete, delete, and undo restore are implemented. |
-| Priority scheduling | Passed | Tasks support urgent/high/normal priority, priority sorting, hour-based planned duration UI, and lower-priority deadline pushback. |
+| Priority scheduling | Passed | Tasks support urgent/high/normal priority, priority sorting, duration units, and lower-priority deadline pushback. |
+| Manual delay | Passed | Tasks with deadlines can be manually delayed by hours/days/weeks/months; high-priority delays can push lower-priority deadlines. |
 | Search and filters | Passed | Search plus All/Open/Today/Overdue filters are implemented and tested. |
 | Keyboard shortcuts | Passed | `Ctrl+N`, `Ctrl+F`, and `Space` are implemented. |
 | Reminders | Passed with fallback | In-app due reminder banner is implemented and tested. Windows Toast depends on system notification settings and package identity. |

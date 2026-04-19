@@ -133,8 +133,9 @@ class TaskRepository {
       return;
     }
 
-    final delay =
-        Duration(minutes: insertedTask.plannedMinutes.clamp(15, 1440));
+    final delay = Duration(
+        minutes: insertedTask.plannedMinutes
+            .clamp(60, 999 * TaskDurationUnit.month.minutes));
     final rows = await db.query(
       'tasks',
       where:

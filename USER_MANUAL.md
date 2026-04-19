@@ -27,7 +27,7 @@ New tasks are saved locally immediately.
 1. Select a task from the list.
 2. Edit `Title` or `Notes` in the details panel.
 3. Choose a priority: `紧急`, `高级`, or `普通`.
-4. Set a deadline and planned duration in hours.
+4. Set a deadline and planned duration. Duration units support hours, days, weeks, and months.
 5. Click `Save Changes`.
 
 Reminder changes are applied only after saving.
@@ -42,11 +42,29 @@ Tasks are displayed with higher priority first:
 
 When a higher-priority unfinished task has a deadline, it can insert ahead of lower-priority unfinished tasks in the same project. Lower-priority tasks with deadlines at or after the inserted task's deadline are pushed back by the inserted task's planned duration.
 
+Duration units:
+
+- `小时`: hours.
+- `天`: days.
+- `周`: weeks.
+- `月`: months, calculated as 30 days.
+
 Example:
 
 - A normal task is due at 12:00.
 - A high-priority task is inserted at 11:00 with a 2-hour duration.
 - The normal task deadline moves to 14:00.
+
+## Delaying Overdue Tasks
+
+Tasks with a deadline can be manually delayed from the details panel.
+
+1. Select the task.
+2. Click `延期`.
+3. Enter a duration and choose `小时`, `天`, `周`, or `月`.
+4. Confirm the delay.
+
+If the delayed task is high priority or urgent, lower-priority unfinished tasks in the same project may be pushed back using the same priority scheduling rule.
 
 ## Completing And Deleting
 

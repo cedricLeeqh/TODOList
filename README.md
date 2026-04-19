@@ -8,7 +8,8 @@ TodoList is a Windows x64 desktop ToDo application built with Flutter. It uses a
 - Local-only SQLite persistence; no user data is uploaded.
 - Task create, edit, complete/reopen, delete, and undo-delete flows.
 - Task priorities: `紧急`, `高级`, and `普通`.
-- Deadline planning with priority-aware insertion: higher-priority tasks can push lower-priority deadlines back by the inserted task's planned duration. The UI uses hours for planned duration.
+- Deadline planning with priority-aware insertion: higher-priority tasks can push lower-priority deadlines back by the inserted task's planned duration. The UI supports hours, days, weeks, and months; one month is calculated as 30 days.
+- Manual delay for tasks with deadlines, using the same hours/days/weeks/months unit selector.
 - Quick add input, live search, and filters for all/open/today/overdue tasks.
 - Keyboard shortcuts: `Ctrl+N`, `Ctrl+F`, and `Space`.
 - Local reminder scheduling with a Windows notification attempt and an in-app reminder fallback.

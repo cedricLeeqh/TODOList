@@ -267,6 +267,23 @@ class TodoAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> delayTask(
+    TaskItem task, {
+    required int value,
+    required TaskDurationUnit unit,
+  }) async {
+    final taskId = task.id;
+    final baseDeadline = task.dueAt;
+    if (taskId == null || baseDeadline == null) {
+      return;
+    }
+
+    final delayedTask = task.copyWith(
+      dueAt: baseDeadline.add(unit.toDuration(value)),
+    );
+    await saveTask(delayedTask);
+  }
+
   Future<void> checkDueRemindersNow() async {
     await _checkDueReminders();
   }
@@ -426,7 +443,7 @@ class TodoAppState extends ChangeNotifier {
   }
 
   int _normalizePlannedMinutes(int value) {
-    return value.clamp(15, 1440);
+    return value.clamp(60, 999 * TaskDurationUnit.month.minutes);
   }
 
   T? _firstWhereOrNull<T>(Iterable<T> items, bool Function(T item) test) {

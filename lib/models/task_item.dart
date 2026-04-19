@@ -21,6 +21,38 @@ enum TaskPriority {
   }
 }
 
+enum TaskDurationUnit {
+  hour('小时', 60),
+  day('天', 24 * 60),
+  week('周', 7 * 24 * 60),
+  month('月', 30 * 24 * 60);
+
+  const TaskDurationUnit(this.label, this.minutes);
+
+  final String label;
+  final int minutes;
+
+  Duration toDuration(int value) {
+    return Duration(minutes: value.clamp(1, 999) * minutes);
+  }
+
+  static TaskDurationUnit bestFitForMinutes(int minutes) {
+    if (minutes >= TaskDurationUnit.month.minutes &&
+        minutes % TaskDurationUnit.month.minutes == 0) {
+      return TaskDurationUnit.month;
+    }
+    if (minutes >= TaskDurationUnit.week.minutes &&
+        minutes % TaskDurationUnit.week.minutes == 0) {
+      return TaskDurationUnit.week;
+    }
+    if (minutes >= TaskDurationUnit.day.minutes &&
+        minutes % TaskDurationUnit.day.minutes == 0) {
+      return TaskDurationUnit.day;
+    }
+    return TaskDurationUnit.hour;
+  }
+}
+
 class TaskItem {
   const TaskItem({
     this.id,

@@ -108,5 +108,48 @@ void main() {
       expect(tasks[1].id, normal.id);
       expect(tasks[1].dueAt, DateTime(2026, 4, 20, 13, 30));
     });
+
+    test('delaying a higher-priority task can push lower-priority deadlines',
+        () async {
+      final projects = await repository.loadProjects();
+      final projectId = projects.first.id;
+      final now = DateTime(2026, 4, 19, 10, 0);
+
+      final normal = await repository.createTask(
+        TaskItem(
+          projectId: projectId,
+          title: 'Normal task',
+          notes: '',
+          dueAt: DateTime(2026, 4, 20, 12, 0),
+          priority: TaskPriority.normal,
+          plannedMinutes: 60,
+          isDone: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final high = await repository.createTask(
+        TaskItem(
+          projectId: projectId,
+          title: 'High task',
+          notes: '',
+          dueAt: DateTime(2026, 4, 20, 10, 0),
+          priority: TaskPriority.high,
+          plannedMinutes: 120,
+          isDone: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      await repository.updateTask(
+        high.copyWith(dueAt: DateTime(2026, 4, 20, 13, 0)),
+        previousTask: high,
+      );
+
+      final delayedNormal = await repository.loadTaskById(normal.id!);
+      expect(delayedNormal?.dueAt, DateTime(2026, 4, 20, 16, 0));
+    });
   });
 }
