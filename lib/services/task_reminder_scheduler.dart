@@ -8,6 +8,8 @@ abstract class TaskReminderScheduler {
 
   Future<void> scheduleTask(TaskItem task);
 
+  Future<void> showDueTask(TaskItem task);
+
   Future<void> cancelTask(int taskId);
 
   Future<void> syncTasks(Iterable<TaskItem> tasks);
@@ -26,6 +28,9 @@ class NoopTaskReminderScheduler implements TaskReminderScheduler {
 
   @override
   Future<void> scheduleTask(TaskItem task) async {}
+
+  @override
+  Future<void> showDueTask(TaskItem task) async {}
 
   @override
   Future<void> cancelTask(int taskId) async {}

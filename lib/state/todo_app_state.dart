@@ -37,6 +37,10 @@ class TodoAppState extends ChangeNotifier {
   String _searchQuery = '';
   TaskListFilter _activeFilter = TaskListFilter.all;
   int? _pendingActivatedTaskId;
+  final Set<int> _triggeredReminderIds = <int>{};
+  Timer? _reminderTimer;
+  bool _isCheckingReminders = false;
+  TaskItem? _activeReminder;
 
   List<Project> get projects => _projects;
   List<TaskItem> get tasks => _tasks;
@@ -47,6 +51,7 @@ class TodoAppState extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String get searchQuery => _searchQuery;
   TaskListFilter get activeFilter => _activeFilter;
+  TaskItem? get activeReminder => _activeReminder;
 
   Project? get currentProject {
     final projectId = _currentProjectId;
@@ -78,9 +83,16 @@ class TodoAppState extends ChangeNotifier {
     );
     await _reloadTasks();
     await _syncReminders();
+    _startReminderFallbackTimer();
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _reminderTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> selectProject(int projectId) async {
@@ -164,6 +176,7 @@ class TodoAppState extends ChangeNotifier {
       ),
     );
     await _reminderScheduler.scheduleTask(createdTask);
+    _resetTriggeredReminder(createdTask);
     await _reloadTasks(selectedTaskId: createdTask.id);
     notifyListeners();
   }
@@ -177,6 +190,7 @@ class TodoAppState extends ChangeNotifier {
     } else {
       await _repository.updateTask(updated);
       await _reminderScheduler.scheduleTask(updated);
+      _resetTriggeredReminder(updated);
       await _reloadTasks(selectedTaskId: updated.id);
     }
     notifyListeners();
@@ -190,6 +204,10 @@ class TodoAppState extends ChangeNotifier {
 
     await _repository.deleteTask(taskId);
     await _reminderScheduler.cancelTask(taskId);
+    _triggeredReminderIds.remove(taskId);
+    if (_activeReminder?.id == taskId) {
+      _activeReminder = null;
+    }
     if (_selectedTaskId == taskId) {
       _selectedTaskId = null;
     }
@@ -215,6 +233,7 @@ class TodoAppState extends ChangeNotifier {
       ),
     );
     await _reminderScheduler.scheduleTask(restored);
+    _resetTriggeredReminder(restored);
     await _reloadTasks(selectedTaskId: restored.id);
     notifyListeners();
   }
@@ -235,6 +254,15 @@ class TodoAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void dismissActiveReminder() {
+    _activeReminder = null;
+    notifyListeners();
+  }
+
+  Future<void> checkDueRemindersNow() async {
+    await _checkDueReminders();
+  }
+
   Future<void> _reloadTasks({int? selectedTaskId}) async {
     final projectId = _currentProjectId;
     if (projectId == null) {
@@ -250,6 +278,65 @@ class TodoAppState extends ChangeNotifier {
   Future<void> _syncReminders() async {
     final allTasks = await _repository.loadAllTasks();
     await _reminderScheduler.syncTasks(allTasks);
+  }
+
+  void _startReminderFallbackTimer() {
+    _reminderTimer?.cancel();
+    unawaited(_checkDueReminders());
+    _reminderTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(_checkDueReminders()),
+    );
+  }
+
+  Future<void> _checkDueReminders() async {
+    if (_isCheckingReminders) {
+      return;
+    }
+
+    _isCheckingReminders = true;
+    try {
+      final now = DateTime.now();
+      final allTasks = await _repository.loadAllTasks();
+      final dueTasks = allTasks.where((task) {
+        final taskId = task.id;
+        final dueAt = task.dueAt;
+        return taskId != null &&
+            dueAt != null &&
+            !task.isDone &&
+            !dueAt.isAfter(now) &&
+            !_triggeredReminderIds.contains(taskId);
+      }).toList(growable: false);
+
+      for (final task in dueTasks) {
+        _triggeredReminderIds.add(task.id!);
+        await _reminderScheduler.showDueTask(task);
+        _activeReminder = task;
+        await activateTaskById(task.id!);
+      }
+
+      if (dueTasks.isNotEmpty) {
+        notifyListeners();
+      }
+    } finally {
+      _isCheckingReminders = false;
+    }
+  }
+
+  void _resetTriggeredReminder(TaskItem task) {
+    final taskId = task.id;
+    final dueAt = task.dueAt;
+    if (taskId == null) {
+      return;
+    }
+
+    if (dueAt == null || task.isDone || dueAt.isAfter(DateTime.now())) {
+      _triggeredReminderIds.remove(taskId);
+    }
+    if (_activeReminder?.id == taskId &&
+        (dueAt == null || task.isDone || dueAt.isAfter(DateTime.now()))) {
+      _activeReminder = null;
+    }
   }
 
   void _ensureSelectionStillVisible({int? selectedTaskId}) {

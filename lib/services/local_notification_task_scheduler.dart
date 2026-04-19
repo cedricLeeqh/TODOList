@@ -83,6 +83,26 @@ class LocalNotificationTaskScheduler implements TaskReminderScheduler {
   }
 
   @override
+  Future<void> showDueTask(TaskItem task) async {
+    if (!_initialized || task.id == null) {
+      return;
+    }
+
+    await _plugin.show(
+      id: task.id!,
+      title: task.title,
+      body: task.notes.isEmpty ? 'Reminder due now' : task.notes,
+      notificationDetails: NotificationDetails(
+        windows: WindowsNotificationDetails(
+          subtitle: 'Due now',
+          timestamp: DateTime.now(),
+        ),
+      ),
+      payload: jsonEncode({'taskId': task.id}),
+    );
+  }
+
+  @override
   Future<void> cancelTask(int taskId) async {
     if (!_initialized) {
       return;

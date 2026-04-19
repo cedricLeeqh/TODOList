@@ -117,7 +117,12 @@ class _TodoHomeScreenState extends State<TodoHomeScreen> {
                       ),
                       SafeArea(
                         child: Padding(
-                          padding: const EdgeInsets.all(18),
+                          padding: EdgeInsets.fromLTRB(
+                            18,
+                            state.activeReminder == null ? 18 : 92,
+                            18,
+                            18,
+                          ),
                           child: state.isLoading
                               ? const Center(child: CircularProgressIndicator())
                               : LayoutBuilder(
@@ -183,6 +188,13 @@ class _TodoHomeScreenState extends State<TodoHomeScreen> {
                                 ),
                         ),
                       ),
+                      if (state.activeReminder != null)
+                        Positioned(
+                          top: 18,
+                          left: 18,
+                          right: 18,
+                          child: _ReminderBanner(task: state.activeReminder!),
+                        ),
                     ],
                   ),
                 ),
@@ -198,6 +210,72 @@ class _TodoHomeScreenState extends State<TodoHomeScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ReminderBanner extends StatelessWidget {
+  const _ReminderBanner({required this.task});
+
+  final TaskItem task;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.read<TodoAppState>();
+    return _GlassCard(
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: const BoxDecoration(
+              color: Color(0xFFFFF1D6),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.notifications_active_rounded,
+              color: Color(0xFFB45309),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Reminder due now',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF92400E)),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              if (task.id != null) {
+                state.activateTaskById(task.id!);
+              }
+            },
+            child: const Text('Open'),
+          ),
+          IconButton(
+            tooltip: 'Dismiss reminder',
+            onPressed: state.dismissActiveReminder,
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
     );
   }
 }

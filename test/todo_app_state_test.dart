@@ -9,6 +9,7 @@ import 'package:todo_list/state/todo_app_state.dart';
 class _FakeReminderScheduler implements TaskReminderScheduler {
   final List<int> scheduledTaskIds = <int>[];
   final List<int> cancelledTaskIds = <int>[];
+  final List<int> shownTaskIds = <int>[];
 
   @override
   Future<int?> initialize({
@@ -23,6 +24,14 @@ class _FakeReminderScheduler implements TaskReminderScheduler {
     final taskId = task.id;
     if (taskId != null) {
       scheduledTaskIds.add(taskId);
+    }
+  }
+
+  @override
+  Future<void> showDueTask(TaskItem task) async {
+    final taskId = task.id;
+    if (taskId != null) {
+      shownTaskIds.add(taskId);
     }
   }
 
@@ -108,6 +117,21 @@ void main() {
 
       await state.deleteTask(task);
       expect(reminders.cancelledTaskIds, contains(task.id));
+    });
+
+    test('shows due reminders while the app is running', () async {
+      await state.initialize();
+
+      await state.createTask(
+        title: 'Due fallback task',
+        dueAt: DateTime.now().add(const Duration(milliseconds: 50)),
+      );
+
+      await Future<void>.delayed(const Duration(seconds: 1));
+      await state.checkDueRemindersNow();
+
+      expect(reminders.shownTaskIds, contains(state.selectedTaskId));
+      expect(state.activeReminder?.title, 'Due fallback task');
     });
   });
 }
