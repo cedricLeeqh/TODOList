@@ -24,7 +24,7 @@ class AppDatabase {
     _database = await databaseFactoryFfi.openDatabase(
       path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE projects (
@@ -42,12 +42,24 @@ class AppDatabase {
               title TEXT NOT NULL,
               notes TEXT NOT NULL DEFAULT '',
               due_at TEXT,
+              priority TEXT NOT NULL DEFAULT 'normal',
+              planned_minutes INTEGER NOT NULL DEFAULT 60,
               is_done INTEGER NOT NULL DEFAULT 0,
               created_at TEXT NOT NULL,
               updated_at TEXT NOT NULL,
               FOREIGN KEY(project_id) REFERENCES projects(id)
             )
           ''');
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              "ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'",
+            );
+            await db.execute(
+              'ALTER TABLE tasks ADD COLUMN planned_minutes INTEGER NOT NULL DEFAULT 60',
+            );
+          }
         },
       ),
     );

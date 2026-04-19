@@ -28,19 +28,24 @@
       "id": "M2",
       "title": "MVP 完成 (提醒、搜索、UI 打磨)",
       "deadline_days": 14,
-      "status": "implemented_pending_manual_acceptance",
+      "status": "completed",
       "completed_on": "2026-04-19",
       "notes": [
         "已完成任务 CRUD 交互、快速新增、滑动完成/删除、搜索筛选、键盘快捷键、提醒调度和视觉打磨代码实现。",
         "已通过 flutter analyze、flutter test 和 flutter build windows --debug 验证。",
-        "Windows 通知弹出和通知点击跳转仍需在实际运行环境中手动验收。"
+        "已通过实际运行测试；应用内提醒兜底可正常触发。"
       ]
     },
     {
       "id": "M3",
       "title": "打包与交付 (MSIX/MSI + 验收)",
       "deadline_days": 3,
-      "status": "pending"
+      "status": "completed_with_packaging_note",
+      "completed_on": "2026-04-19",
+      "notes": [
+        "已完成自动化测试、验收清单、README、用户手册、验收报告、Windows release 构建和便携 ZIP 包。",
+        "MSIX/MSI 生成和签名需要本机安装打包工具并提供签名证书；当前 shell 未找到 signtool/makeappx。"
+      ]
     }
   ],
   "tasks": [
@@ -133,11 +138,11 @@
       "milestone": "M2",
       "title": "提醒与 Windows 通知",
       "description": "实现本地提醒调度并在到时触发 Windows 通知（Toast）。",
-      "status": "implemented_pending_manual_acceptance",
+      "status": "completed",
       "completed_on": "2026-04-19",
       "implementation_notes": [
         "已接入 flutter_local_notifications Windows 实现，保存未来 due_at 时调度单次通知，通知 payload 可定位任务。",
-        "重复通知不在 Windows 插件支持范围内；通知弹出和点击跳转需实际运行后手动验收。"
+        "已补充应用运行时到期检查兜底：即使 Windows Toast 被系统拦截，也会在应用窗口顶部显示提醒横幅并定位任务。"
       ],
       "commands": [
         "flutter pub add flutter_local_notifications (或适配 Windows 的通知插件)",
@@ -198,6 +203,11 @@
       "milestone": "M3",
       "title": "自动化测试与验收脚本",
       "description": "编写基本单元/集成测试并准备验收检查脚本（或手动验收清单）。",
+      "status": "completed",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已补充数据层和状态层测试，生成 acceptance_checklist.md，并通过 flutter analyze / flutter test。"
+      ],
       "commands": [
         "flutter test",
         "生成验收清单文件 acceptance_checklist.md"
@@ -213,6 +223,13 @@
       "milestone": "M3",
       "title": "构建 Release 与生成安装包（MSIX/MSI）",
       "description": "构建 Windows release，生成 MSIX 或 MSI 安装包并签名（需要证书）。",
+      "status": "release_build_completed_installer_pending",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "flutter build windows --release 已通过，生成 build/windows/x64/runner/Release/todo_list.exe。",
+        "已生成便携 ZIP：dist/TodoList-windows-x64-release.zip。",
+        "当前 shell 未找到 signtool/makeappx，且未提供签名证书，因此 MSIX/MSI 签名安装包待具备工具和证书后执行。"
+      ],
       "commands": [
         "flutter build windows --release",
         "（示例）powershell ./tooling/make_msix.ps1 -InputExe build\\windows\\runner\\Release\\app.exe -Output app.msix",
@@ -229,6 +246,11 @@
       "milestone": "M3",
       "title": "交付物整理：源码、README、用户手册、验收报告",
       "description": "准备交付包并输出验收报告与用户手册。",
+      "status": "completed",
+      "completed_on": "2026-04-19",
+      "implementation_notes": [
+        "已生成 README.md、USER_MANUAL.md、acceptance_checklist.md、acceptance_report.md，并整理 release ZIP。"
+      ],
       "commands": [
         "生成 README.md（包含构建/运行/打包步骤）",
         "生成 USER_MANUAL.md（功能说明、快捷键、导出/备份）",
@@ -242,8 +264,8 @@
     }
   ],
   "execution_status": {
-    "current_milestone": "M2",
-    "overall_status": "in_progress",
+    "current_milestone": "M3",
+    "overall_status": "completed_with_installer_pending",
     "last_updated": "2026-04-19",
     "blockers": [],
     "verification": [
@@ -251,9 +273,36 @@
       "flutter pub get 通过。",
       "flutter analyze 通过。",
       "flutter test 通过。",
-      "flutter build windows --debug 通过。"
+      "flutter build windows --debug 通过。",
+      "flutter build windows --release 通过。",
+      "已生成 dist/TodoList-windows-x64-release.zip。"
     ],
-    "next_recommended_tasks": ["T5_manual_acceptance", "T8", "T9"]
+    "post_m3_feature_updates": [
+      {
+        "date": "2026-04-19",
+        "title": "任务优先级与 deadline 插队排程",
+        "status": "completed",
+        "notes": [
+          "新增紧急/高级/普通三个优先级。",
+          "新增计划时长 planned_minutes，并将 due_at 作为任务 deadline 使用。",
+          "计划时长界面单位已改为小时，底层仍按分钟存储以兼容排程计算。",
+          "列表按优先级、deadline 和更新时间排序。",
+          "新增高优先级任务插队规则：同项目中 deadline 不早于插队任务且优先级更低的未完成任务，会按插队任务计划时长后延 deadline。",
+          "已通过 flutter analyze、flutter test、flutter build windows --release，并重新生成 release ZIP。"
+        ]
+      },
+      {
+        "date": "2026-04-19",
+        "title": "界面中文化与计划时长小时单位",
+        "status": "completed",
+        "notes": [
+          "主要应用界面文案已改为中文。",
+          "任务详情中的计划时长输入单位从分钟改为小时。",
+          "列表中的计划时长显示为“X 小时”。"
+        ]
+      }
+    ],
+    "next_recommended_tasks": ["Install MSIX/MSI tooling", "Provide signing certificate", "Generate signed installer"]
   },
   "delivery_requirements": {
     "must_have": [

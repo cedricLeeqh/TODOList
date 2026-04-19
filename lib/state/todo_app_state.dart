@@ -8,10 +8,10 @@ import '../models/task_item.dart';
 import '../services/task_reminder_scheduler.dart';
 
 enum TaskListFilter {
-  all('All'),
-  open('Open'),
-  today('Today'),
-  overdue('Overdue');
+  all('全部'),
+  open('未完成'),
+  today('今天'),
+  overdue('过期');
 
   const TaskListFilter(this.label);
 
@@ -158,6 +158,8 @@ class TodoAppState extends ChangeNotifier {
   Future<void> createTask({
     String? title,
     DateTime? dueAt,
+    TaskPriority priority = TaskPriority.normal,
+    int plannedMinutes = 60,
   }) async {
     final projectId = _currentProjectId;
     if (projectId == null) {
@@ -170,6 +172,8 @@ class TodoAppState extends ChangeNotifier {
         title: _defaultTaskTitle(title),
         notes: '',
         dueAt: dueAt,
+        priority: priority,
+        plannedMinutes: _normalizePlannedMinutes(plannedMinutes),
         isDone: false,
         createdAt: now,
         updatedAt: now,
@@ -178,21 +182,25 @@ class TodoAppState extends ChangeNotifier {
     await _reminderScheduler.scheduleTask(createdTask);
     _resetTriggeredReminder(createdTask);
     await _reloadTasks(selectedTaskId: createdTask.id);
+    await _syncReminders();
     notifyListeners();
   }
 
   Future<void> saveTask(TaskItem task) async {
+    final previousTask =
+        task.id == null ? null : await _repository.loadTaskById(task.id!);
     final updated = task.copyWith(updatedAt: DateTime.now());
     if (updated.id == null) {
       final created = await _repository.createTask(updated);
       await _reminderScheduler.scheduleTask(created);
       await _reloadTasks(selectedTaskId: created.id);
     } else {
-      await _repository.updateTask(updated);
+      await _repository.updateTask(updated, previousTask: previousTask);
       await _reminderScheduler.scheduleTask(updated);
       _resetTriggeredReminder(updated);
       await _reloadTasks(selectedTaskId: updated.id);
     }
+    await _syncReminders();
     notifyListeners();
   }
 
@@ -412,9 +420,13 @@ class TodoAppState extends ChangeNotifier {
   String _defaultTaskTitle(String? title) {
     final trimmed = title?.trim();
     if (trimmed == null || trimmed.isEmpty) {
-      return 'New Task';
+      return '新任务';
     }
     return trimmed;
+  }
+
+  int _normalizePlannedMinutes(int value) {
+    return value.clamp(15, 1440);
   }
 
   T? _firstWhereOrNull<T>(Iterable<T> items, bool Function(T item) test) {

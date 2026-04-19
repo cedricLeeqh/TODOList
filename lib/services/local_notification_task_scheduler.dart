@@ -69,11 +69,11 @@ class LocalNotificationTaskScheduler implements TaskReminderScheduler {
     await _plugin.zonedSchedule(
       id: task.id!,
       title: task.title,
-      body: task.notes.isEmpty ? 'Reminder' : task.notes,
+      body: task.notes.isEmpty ? '任务提醒' : task.notes,
       scheduledDate: scheduledDate,
       notificationDetails: NotificationDetails(
         windows: WindowsNotificationDetails(
-          subtitle: 'Due now',
+          subtitle: '已到期',
           timestamp: dueAt,
         ),
       ),
@@ -91,10 +91,10 @@ class LocalNotificationTaskScheduler implements TaskReminderScheduler {
     await _plugin.show(
       id: task.id!,
       title: task.title,
-      body: task.notes.isEmpty ? 'Reminder due now' : task.notes,
+      body: task.notes.isEmpty ? '任务已到期' : task.notes,
       notificationDetails: NotificationDetails(
         windows: WindowsNotificationDetails(
-          subtitle: 'Due now',
+          subtitle: '已到期',
           timestamp: DateTime.now(),
         ),
       ),

@@ -34,7 +34,8 @@ class TaskRepository {
       'tasks',
       where: 'project_id = ?',
       whereArgs: [projectId],
-      orderBy: 'is_done ASC, due_at IS NULL ASC, due_at ASC, updated_at DESC',
+      orderBy:
+          "is_done ASC, CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 ELSE 2 END ASC, due_at IS NULL ASC, due_at ASC, updated_at DESC",
     );
     return rows.map(TaskItem.fromMap).toList();
   }
@@ -44,7 +45,7 @@ class TaskRepository {
     final rows = await db.query(
       'tasks',
       orderBy:
-          'project_id ASC, is_done ASC, due_at IS NULL ASC, due_at ASC, updated_at DESC',
+          "project_id ASC, is_done ASC, CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 ELSE 2 END ASC, due_at IS NULL ASC, due_at ASC, updated_at DESC",
     );
     return rows.map(TaskItem.fromMap).toList();
   }
@@ -66,10 +67,12 @@ class TaskRepository {
   Future<TaskItem> createTask(TaskItem task) async {
     final db = await _database.open();
     final id = await db.insert('tasks', task.toMap()..remove('id'));
-    return task.copyWith(id: id);
+    final created = task.copyWith(id: id);
+    await _pushBackLowerPriorityDeadlines(db, created);
+    return created;
   }
 
-  Future<void> updateTask(TaskItem task) async {
+  Future<void> updateTask(TaskItem task, {TaskItem? previousTask}) async {
     final db = await _database.open();
     await db.update(
       'tasks',
@@ -77,6 +80,9 @@ class TaskRepository {
       where: 'id = ?',
       whereArgs: [task.id],
     );
+    if (_shouldApplyPriorityInsertion(task, previousTask)) {
+      await _pushBackLowerPriorityDeadlines(db, task);
+    }
   }
 
   Future<void> deleteTask(int taskId) async {
@@ -97,5 +103,67 @@ class TaskRepository {
     }
 
     await db.insert('projects', defaultProjectSeed.toMap()..remove('id'));
+  }
+
+  bool _shouldApplyPriorityInsertion(TaskItem task, TaskItem? previousTask) {
+    if (task.dueAt == null || task.isDone) {
+      return false;
+    }
+    if (previousTask == null) {
+      return true;
+    }
+    if (previousTask.dueAt != task.dueAt ||
+        previousTask.priority != task.priority ||
+        previousTask.plannedMinutes != task.plannedMinutes) {
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> _pushBackLowerPriorityDeadlines(
+    Database db,
+    TaskItem insertedTask,
+  ) async {
+    final insertedTaskId = insertedTask.id;
+    final deadline = insertedTask.dueAt;
+    if (insertedTaskId == null ||
+        deadline == null ||
+        insertedTask.isDone ||
+        insertedTask.priority == TaskPriority.normal) {
+      return;
+    }
+
+    final delay =
+        Duration(minutes: insertedTask.plannedMinutes.clamp(15, 1440));
+    final rows = await db.query(
+      'tasks',
+      where:
+          'project_id = ? AND id != ? AND is_done = 0 AND due_at IS NOT NULL',
+      whereArgs: [insertedTask.projectId, insertedTaskId],
+    );
+    final lowerPriorityTasks = rows
+        .map(TaskItem.fromMap)
+        .where(
+          (task) =>
+              insertedTask.priority.outranks(task.priority) &&
+              task.dueAt != null &&
+              !task.dueAt!.isBefore(deadline),
+        )
+        .toList(growable: false);
+
+    for (final task in lowerPriorityTasks) {
+      await db.update(
+        'tasks',
+        task
+            .copyWith(
+              dueAt: task.dueAt!.add(delay),
+              updatedAt: DateTime.now(),
+            )
+            .toMap()
+          ..remove('id'),
+        where: 'id = ?',
+        whereArgs: [task.id],
+      );
+    }
   }
 }

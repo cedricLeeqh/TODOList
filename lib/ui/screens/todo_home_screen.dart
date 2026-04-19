@@ -18,6 +18,7 @@ class _TodoHomeScreenState extends State<TodoHomeScreen> {
   late final TextEditingController _quickAddController;
   late final TextEditingController _searchController;
   late final FocusNode _searchFocusNode;
+  TaskPriority _quickAddPriority = TaskPriority.normal;
 
   @override
   void initState() {
@@ -41,7 +42,7 @@ class _TodoHomeScreenState extends State<TodoHomeScreen> {
       return;
     }
     _quickAddController.clear();
-    await state.createTask(title: title);
+    await state.createTask(title: title, priority: _quickAddPriority);
   }
 
   void _focusSearch() {
@@ -169,6 +170,13 @@ class _TodoHomeScreenState extends State<TodoHomeScreen> {
                                                 _quickAddController,
                                             searchController: _searchController,
                                             searchFocusNode: _searchFocusNode,
+                                            quickAddPriority: _quickAddPriority,
+                                            onQuickAddPriorityChanged:
+                                                (priority) {
+                                              setState(() {
+                                                _quickAddPriority = priority;
+                                              });
+                                            },
                                             onQuickAdd: () =>
                                                 _submitQuickAdd(state),
                                           ),
@@ -203,7 +211,7 @@ class _TodoHomeScreenState extends State<TodoHomeScreen> {
                   backgroundColor: const Color(0xFF007AFF),
                   foregroundColor: Colors.white,
                   icon: const Icon(Icons.add),
-                  label: const Text('New Task'),
+                  label: const Text('新建任务'),
                 ),
               ),
             ),
@@ -244,7 +252,7 @@ class _ReminderBanner extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Reminder due now',
+                  '任务已到期',
                   style: TextStyle(fontSize: 13, color: Color(0xFF92400E)),
                 ),
                 const SizedBox(height: 2),
@@ -267,10 +275,10 @@ class _ReminderBanner extends StatelessWidget {
                 state.activateTaskById(task.id!);
               }
             },
-            child: const Text('Open'),
+            child: const Text('打开'),
           ),
           IconButton(
-            tooltip: 'Dismiss reminder',
+            tooltip: '关闭提醒',
             onPressed: state.dismissActiveReminder,
             icon: const Icon(Icons.close),
           ),
@@ -360,13 +368,13 @@ class _SidebarPane extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Projects',
+                        '项目',
                         style: TextStyle(
                             fontSize: 24, fontWeight: FontWeight.w800),
                       ),
                       SizedBox(height: 4),
                       Text(
-                        'Curated spaces for your day',
+                        '管理今天的任务空间',
                         style:
                             TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
                       ),
@@ -374,7 +382,7 @@ class _SidebarPane extends StatelessWidget {
                   ),
                 ),
               IconButton(
-                tooltip: compact ? 'Expand sidebar' : 'Collapse sidebar',
+                tooltip: compact ? '展开侧栏' : '折叠侧栏',
                 onPressed: state.toggleSidebar,
                 icon: Icon(compact ? Icons.chevron_right : Icons.chevron_left),
               ),
@@ -467,6 +475,8 @@ class _TaskListPane extends StatelessWidget {
     required this.quickAddController,
     required this.searchController,
     required this.searchFocusNode,
+    required this.quickAddPriority,
+    required this.onQuickAddPriorityChanged,
     required this.onQuickAdd,
   });
 
@@ -476,6 +486,8 @@ class _TaskListPane extends StatelessWidget {
   final TextEditingController quickAddController;
   final TextEditingController searchController;
   final FocusNode searchFocusNode;
+  final TaskPriority quickAddPriority;
+  final ValueChanged<TaskPriority> onQuickAddPriorityChanged;
   final Future<void> Function() onQuickAdd;
 
   @override
@@ -497,7 +509,7 @@ class _TaskListPane extends StatelessWidget {
                   child: IconButton.filledTonal(
                     onPressed: state.toggleSidebar,
                     icon: Icon(showSidebar ? Icons.menu_open : Icons.menu),
-                    tooltip: showSidebar ? 'Hide projects' : 'Show projects',
+                    tooltip: showSidebar ? '隐藏项目' : '显示项目',
                   ),
                 ),
               Expanded(
@@ -505,7 +517,7 @@ class _TaskListPane extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      currentProject?.name ?? 'Tasks',
+                      currentProject?.name ?? '任务',
                       style: const TextStyle(
                         fontSize: 30,
                         fontWeight: FontWeight.w900,
@@ -519,15 +531,15 @@ class _TaskListPane extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         _InfoPill(
-                          label: '${tasks.length} visible',
+                          label: '显示 ${tasks.length} 项',
                           icon: Icons.visibility_outlined,
                         ),
                         _InfoPill(
-                          label: '${state.openTaskCount} open',
+                          label: '${state.openTaskCount} 项未完成',
                           icon: Icons.circle_outlined,
                         ),
                         const _InfoPill(
-                          label: 'Ctrl+N new',
+                          label: '按优先级排序',
                           icon: Icons.keyboard_command_key,
                         ),
                       ],
@@ -538,7 +550,7 @@ class _TaskListPane extends StatelessWidget {
               FilledButton.icon(
                 onPressed: () => state.createTask(),
                 icon: const Icon(Icons.add),
-                label: Text(isCompact ? 'Add' : 'Add Task'),
+                label: Text(isCompact ? '添加' : '添加任务'),
               ),
             ],
           ),
@@ -557,12 +569,12 @@ class _TaskListPane extends StatelessWidget {
                     controller: quickAddController,
                     textInputAction: TextInputAction.done,
                     decoration: InputDecoration(
-                      hintText: 'Quick add a task and press Enter',
+                      hintText: '快速添加任务，按 Enter 保存',
                       prefixIcon: const Icon(Icons.bolt_rounded),
                       suffixIcon: IconButton(
                         onPressed: onQuickAdd,
                         icon: const Icon(Icons.arrow_upward_rounded),
-                        tooltip: 'Add task',
+                        tooltip: '添加任务',
                       ),
                       filled: true,
                       fillColor: Colors.white.withValues(alpha: 0.88),
@@ -573,6 +585,46 @@ class _TaskListPane extends StatelessWidget {
                     onSubmitted: (_) => onQuickAdd(),
                   ),
                   const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text(
+                          '快速优先级',
+                          style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        ...TaskPriority.values.map((priority) {
+                          final selected = priority == quickAddPriority;
+                          return ChoiceChip(
+                            label: Text(priority.label),
+                            selected: selected,
+                            avatar: Icon(
+                              Icons.flag_rounded,
+                              size: 16,
+                              color: selected
+                                  ? _priorityTextColor(priority)
+                                  : const Color(0xFF64748B),
+                            ),
+                            onSelected: (_) =>
+                                onQuickAddPriorityChanged(priority),
+                            selectedColor: _priorityBackgroundColor(priority),
+                            side: BorderSide(
+                              color: selected
+                                  ? _priorityTextColor(priority)
+                                  : const Color(0xFFD8E2EF),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -580,7 +632,7 @@ class _TaskListPane extends StatelessWidget {
                           controller: searchController,
                           focusNode: searchFocusNode,
                           decoration: InputDecoration(
-                            hintText: 'Search tasks, notes, reminders',
+                            hintText: '搜索任务、备注、提醒',
                             prefixIcon: const Icon(Icons.search),
                             suffixIcon: state.searchQuery.isEmpty
                                 ? null
@@ -590,7 +642,7 @@ class _TaskListPane extends StatelessWidget {
                                       state.setSearchQuery('');
                                     },
                                     icon: const Icon(Icons.close),
-                                    tooltip: 'Clear search',
+                                    tooltip: '清空搜索',
                                   ),
                             filled: true,
                             fillColor: Colors.white.withValues(alpha: 0.88),
@@ -760,13 +812,13 @@ class _TaskListTile extends StatelessWidget {
         alignment: Alignment.centerLeft,
         color: const Color(0xFF0FA968),
         icon: task.isDone ? Icons.radio_button_unchecked : Icons.check_circle,
-        label: task.isDone ? 'Reopen' : 'Complete',
+        label: task.isDone ? '重开' : '完成',
       ),
       secondaryBackground: const _SwipeActionBackground(
         alignment: Alignment.centerRight,
         color: Color(0xFFCC3D2E),
         icon: Icons.delete_outline,
-        label: 'Delete',
+        label: '删除',
       ),
       confirmDismiss: (direction) async {
         if (direction == DismissDirection.startToEnd) {
@@ -780,9 +832,9 @@ class _TaskListTile extends StatelessWidget {
             ..hideCurrentSnackBar()
             ..showSnackBar(
               SnackBar(
-                content: Text('Deleted "${task.title}"'),
+                content: Text('已删除“${task.title}”'),
                 action: SnackBarAction(
-                  label: 'Undo',
+                  label: '撤销',
                   onPressed: () => state.restoreDeletedTask(task),
                 ),
               ),
@@ -842,19 +894,26 @@ class _TaskListTile extends StatelessWidget {
                         ),
                         if (task.isDone)
                           const _MiniStatusBadge(
-                            label: 'Done',
+                            label: '已完成',
                             color: Color(0xFFDBF5E7),
                             textColor: Color(0xFF117A48),
                           )
-                        else if (isOverdue)
+                        else
+                          _MiniStatusBadge(
+                            label: task.priority.label,
+                            color: _priorityBackgroundColor(task.priority),
+                            textColor: _priorityTextColor(task.priority),
+                          ),
+                        const SizedBox(width: 6),
+                        if (!task.isDone && isOverdue)
                           const _MiniStatusBadge(
-                            label: 'Overdue',
+                            label: '已过期',
                             color: Color(0xFFFEE2E2),
                             textColor: Color(0xFFB42318),
                           )
-                        else if (task.dueAt != null)
+                        else if (!task.isDone && task.dueAt != null)
                           const _MiniStatusBadge(
-                            label: 'Scheduled',
+                            label: '截止',
                             color: Color(0xFFE0F2FE),
                             textColor: Color(0xFF075985),
                           ),
@@ -862,7 +921,7 @@ class _TaskListTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      task.notes.isEmpty ? 'No notes yet' : task.notes,
+                      task.notes.isEmpty ? '暂无备注' : task.notes,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -889,11 +948,11 @@ class _TaskListTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Swipe to act',
+                  Text(
+                    _formatDurationHours(task.plannedMinutes),
                     style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF94A3B8),
+                      color: const Color(0xFF94A3B8),
                     ),
                   ),
                 ],
@@ -993,13 +1052,16 @@ class _TaskDetailPane extends StatefulWidget {
 class _TaskDetailPaneState extends State<_TaskDetailPane> {
   late final TextEditingController _titleController;
   late final TextEditingController _notesController;
+  late final TextEditingController _plannedMinutesController;
   DateTime? _draftDueAt;
+  TaskPriority _draftPriority = TaskPriority.normal;
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController();
     _notesController = TextEditingController();
+    _plannedMinutesController = TextEditingController();
     _syncFromWidget();
   }
 
@@ -1016,6 +1078,7 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
   void dispose() {
     _titleController.dispose();
     _notesController.dispose();
+    _plannedMinutesController.dispose();
     super.dispose();
   }
 
@@ -1023,6 +1086,10 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
     _titleController.text = widget.task?.title ?? '';
     _notesController.text = widget.task?.notes ?? '';
     _draftDueAt = widget.task?.dueAt;
+    _draftPriority = widget.task?.priority ?? TaskPriority.normal;
+    _plannedMinutesController.text = _plannedHoursText(
+      widget.task?.plannedMinutes ?? 60,
+    );
   }
 
   Future<void> _pickDueDate() async {
@@ -1064,7 +1131,7 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
       return const _GlassCard(
         child: Center(
           child: Text(
-            'Select a task to view its details.',
+            '选择一个任务查看详情。',
             style: TextStyle(fontSize: 16, color: Color(0xFF64748B)),
           ),
         ),
@@ -1079,19 +1146,19 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Task Details',
+              '任务详情',
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
             const Text(
-              'Edit the task, assign a reminder, then save to persist locally.',
+              '编辑优先级、截止时间和计划时长。高优先级任务插队时会自动后延低优先级任务。',
               style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
             ),
             const SizedBox(height: 18),
             TextField(
               controller: _titleController,
               decoration: InputDecoration(
-                labelText: 'Title',
+                labelText: '标题',
                 border: _fieldBorder,
                 enabledBorder: _fieldBorder,
                 focusedBorder: _focusedFieldBorder,
@@ -1105,7 +1172,7 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
               minLines: 6,
               maxLines: 10,
               decoration: InputDecoration(
-                labelText: 'Notes',
+                labelText: '备注',
                 alignLabelWithHint: true,
                 border: _fieldBorder,
                 enabledBorder: _fieldBorder,
@@ -1115,22 +1182,73 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
               ),
             ),
             const SizedBox(height: 16),
+            const Text(
+              '优先级',
+              style: TextStyle(
+                fontSize: 13,
+                color: Color(0xFF64748B),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SegmentedButton<TaskPriority>(
+              segments: TaskPriority.values
+                  .map(
+                    (priority) => ButtonSegment<TaskPriority>(
+                      value: priority,
+                      label: Text(priority.label),
+                      icon: Icon(
+                        Icons.flag_rounded,
+                        color: _priorityTextColor(priority),
+                      ),
+                    ),
+                  )
+                  .toList(growable: false),
+              selected: {_draftPriority},
+              onSelectionChanged: (selection) {
+                setState(() {
+                  _draftPriority = selection.first;
+                });
+              },
+            ),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
                   child: _ReadonlyField(
-                    label: 'Due Date',
+                    label: '截止时间',
                     value: _draftDueAt == null
-                        ? 'Not scheduled'
+                        ? '未设置'
                         : _formatDueDate(_draftDueAt, includeTime: true),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
+                  child: TextField(
+                    controller: _plannedMinutesController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: '计划时长（小时）',
+                      helperText: '用于后延低优先级任务截止时间',
+                      border: _fieldBorder,
+                      enabledBorder: _fieldBorder,
+                      focusedBorder: _focusedFieldBorder,
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
                   child: SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Completed'),
-                    subtitle: const Text('Space toggles selected task'),
+                    title: const Text('已完成'),
+                    subtitle: const Text('按 Space 切换当前任务状态'),
                     value: task.isDone,
                     onChanged: (value) => state.toggleTaskDone(task, value),
                   ),
@@ -1145,7 +1263,7 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                 FilledButton.tonalIcon(
                   onPressed: _pickDueDate,
                   icon: const Icon(Icons.schedule),
-                  label: const Text('Set Reminder'),
+                  label: const Text('设置截止时间'),
                 ),
                 OutlinedButton.icon(
                   onPressed: _draftDueAt == null
@@ -1156,7 +1274,7 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                           });
                         },
                   icon: const Icon(Icons.event_busy),
-                  label: const Text('Clear Reminder'),
+                  label: const Text('清除截止时间'),
                 ),
               ],
             ),
@@ -1168,20 +1286,22 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                     await state.saveTask(
                       task.copyWith(
                         title: _titleController.text.trim().isEmpty
-                            ? 'Untitled Task'
+                            ? '未命名任务'
                             : _titleController.text.trim(),
                         notes: _notesController.text.trim(),
                         dueAt: _draftDueAt,
                         clearDueAt: _draftDueAt == null,
+                        priority: _draftPriority,
+                        plannedMinutes: _parsePlannedMinutes(),
                       ),
                     );
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Task saved')),
+                        const SnackBar(content: Text('任务已保存')),
                       );
                     }
                   },
-                  child: const Text('Save Changes'),
+                  child: const Text('保存修改'),
                 ),
                 const SizedBox(width: 12),
                 OutlinedButton(
@@ -1189,18 +1309,18 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                     final confirmed = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: const Text('Delete task?'),
+                        title: const Text('删除任务？'),
                         content: const Text(
-                          'This permanently removes the selected task from local storage.',
+                          '这会从本地存储中删除当前任务。',
                         ),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.of(context).pop(false),
-                            child: const Text('Cancel'),
+                            child: const Text('取消'),
                           ),
                           FilledButton(
                             onPressed: () => Navigator.of(context).pop(true),
-                            child: const Text('Delete'),
+                            child: const Text('删除'),
                           ),
                         ],
                       ),
@@ -1211,9 +1331,9 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text('Deleted "${deletedTask.title}"'),
+                            content: Text('已删除“${deletedTask.title}”'),
                             action: SnackBarAction(
-                              label: 'Undo',
+                              label: '撤销',
                               onPressed: () =>
                                   state.restoreDeletedTask(deletedTask),
                             ),
@@ -1228,7 +1348,7 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFB42318),
                   ),
-                  child: const Text('Delete'),
+                  child: const Text('删除'),
                 ),
               ],
             ),
@@ -1236,6 +1356,12 @@ class _TaskDetailPaneState extends State<_TaskDetailPane> {
         ),
       ),
     );
+  }
+
+  int _parsePlannedMinutes() {
+    final parsedHours =
+        int.tryParse(_plannedMinutesController.text.trim()) ?? 1;
+    return parsedHours.clamp(1, 24) * 60;
   }
 
   static final OutlineInputBorder _fieldBorder = OutlineInputBorder(
@@ -1321,14 +1447,12 @@ class _EmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            hasFilters ? 'No matching tasks' : 'No tasks yet',
+            hasFilters ? '没有匹配的任务' : '暂无任务',
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 8),
           Text(
-            hasFilters
-                ? 'Try a different filter or clear your search query.'
-                : 'Create a task to start filling this project.',
+            hasFilters ? '换一个筛选条件，或清空搜索关键词。' : '创建一个任务，开始规划这个项目。',
             style: const TextStyle(fontSize: 14, color: Color(0xFF64748B)),
           ),
         ],
@@ -1339,7 +1463,7 @@ class _EmptyState extends StatelessWidget {
 
 String _formatDueDate(DateTime? dateTime, {bool includeTime = false}) {
   if (dateTime == null) {
-    return 'No due date';
+    return '无截止时间';
   }
 
   final today = DateTime.now();
@@ -1349,11 +1473,11 @@ String _formatDueDate(DateTime? dateTime, {bool includeTime = false}) {
 
   String label;
   if (difference == 0) {
-    label = 'Today';
+    label = '今天';
   } else if (difference == 1) {
-    label = 'Tomorrow';
+    label = '明天';
   } else if (difference == -1) {
-    label = 'Yesterday';
+    label = '昨天';
   } else {
     label =
         '${dateTime.year}-${dateTime.month.toString().padLeft(2, '0')}-${dateTime.day.toString().padLeft(2, '0')}';
@@ -1363,10 +1487,34 @@ String _formatDueDate(DateTime? dateTime, {bool includeTime = false}) {
     return label;
   }
 
-  final hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
+  final hour = dateTime.hour.toString().padLeft(2, '0');
   final minute = dateTime.minute.toString().padLeft(2, '0');
-  final suffix = dateTime.hour >= 12 ? 'PM' : 'AM';
-  return '$label, $hour:$minute $suffix';
+  return '$label $hour:$minute';
+}
+
+String _plannedHoursText(int plannedMinutes) {
+  return (plannedMinutes / 60).ceil().clamp(1, 24).toString();
+}
+
+String _formatDurationHours(int plannedMinutes) {
+  final hours = (plannedMinutes / 60).ceil().clamp(1, 24);
+  return '$hours 小时';
+}
+
+Color _priorityBackgroundColor(TaskPriority priority) {
+  return switch (priority) {
+    TaskPriority.urgent => const Color(0xFFFFE4E6),
+    TaskPriority.high => const Color(0xFFFFF1D6),
+    TaskPriority.normal => const Color(0xFFE0F2FE),
+  };
+}
+
+Color _priorityTextColor(TaskPriority priority) {
+  return switch (priority) {
+    TaskPriority.urgent => const Color(0xFFBE123C),
+    TaskPriority.high => const Color(0xFFB45309),
+    TaskPriority.normal => const Color(0xFF075985),
+  };
 }
 
 class _CreateTaskIntent extends Intent {

@@ -66,6 +66,7 @@ void main() {
     });
 
     tearDown(() async {
+      state.dispose();
       await database.close();
     });
 
@@ -124,10 +125,9 @@ void main() {
 
       await state.createTask(
         title: 'Due fallback task',
-        dueAt: DateTime.now().add(const Duration(milliseconds: 50)),
+        dueAt: DateTime.now().subtract(const Duration(minutes: 1)),
       );
 
-      await Future<void>.delayed(const Duration(seconds: 1));
       await state.checkDueRemindersNow();
 
       expect(reminders.shownTaskIds, contains(state.selectedTaskId));

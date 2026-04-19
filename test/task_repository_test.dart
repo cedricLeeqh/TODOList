@@ -68,5 +68,45 @@ void main() {
       tasks = await repository.loadTasks(projectId);
       expect(tasks, isEmpty);
     });
+
+    test('orders by priority and pushes lower-priority deadlines back',
+        () async {
+      final projects = await repository.loadProjects();
+      final projectId = projects.first.id;
+      final now = DateTime(2026, 4, 19, 10, 0);
+
+      final normal = await repository.createTask(
+        TaskItem(
+          projectId: projectId,
+          title: 'Normal task',
+          notes: '',
+          dueAt: DateTime(2026, 4, 20, 12, 0),
+          priority: TaskPriority.normal,
+          plannedMinutes: 60,
+          isDone: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final high = await repository.createTask(
+        TaskItem(
+          projectId: projectId,
+          title: 'High task',
+          notes: '',
+          dueAt: DateTime(2026, 4, 20, 11, 0),
+          priority: TaskPriority.high,
+          plannedMinutes: 90,
+          isDone: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final tasks = await repository.loadTasks(projectId);
+      expect(tasks.first.id, high.id);
+      expect(tasks[1].id, normal.id);
+      expect(tasks[1].dueAt, DateTime(2026, 4, 20, 13, 30));
+    });
   });
 }
